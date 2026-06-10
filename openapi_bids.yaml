@@ -1,0 +1,433 @@
+openapi: 3.0.3
+info:
+  title: Zamzo Bidding API
+  description: Real-time driver bidding for ride requests. Zero commission model.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000/api
+  - url: https://your-domain.com/api
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Bids
+    description: Submit, view, accept, counter, and respond to bids
+
+paths:
+  /bids/submit:
+    post:
+      tags: [Bids]
+      summary: Driver submits a bid
+      description: |
+        Driver submits a price offer and ETA for a ride in `requested` status.
+        Bid expires after 30 seconds. Rate limit: 100 bids/driver/hour.
+        Emits `bid_received` to the passenger via WebSocket.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BidSubmitRequest'
+      responses:
+        "200":
+          description: Bid submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BidSubmitResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "429":
+          $ref: '#/components/responses/RateLimit'
+        "500":
+          $ref: '#/components/responses/ServerError'
+
+  /bids/ride/{ride_id}:
+    get:
+      tags: [Bids]
+      summary: Get active bids for a ride
+      description: |
+        Returns all non-expired bids on a ride, sorted by price ascending.
+        Lazily expires stale bids (older than 30s) before returning results.
+      parameters:
+        - $ref: '#/components/parameters/RideId'
+      responses:
+        "200":
+          description: List of active bids
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BidListResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "500":
+          $ref: '#/components/responses/ServerError'
+
+  /bids/{bid_id}/accept:
+    post:
+      tags: [Bids]
+      summary: Passenger accepts a bid
+      description: |
+        Passenger accepts one driver's bid. Ride status changes to `accepted`.
+        All other bids on the ride are rejected.
+        Emits `ride_accepted` to the winning driver and `ride_lost` to others.
+      parameters:
+        - $ref: '#/components/parameters/BidId'
+      responses:
+        "200":
+          description: Bid accepted, ride matched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "410":
+          $ref: '#/components/responses/Gone'
+        "500":
+          $ref: '#/components/responses/ServerError'
+
+  /bids/{bid_id}/counter:
+    post:
+      tags: [Bids]
+      summary: Passenger counters a bid
+      description: |
+        Passenger proposes a different price. Counter expires after 30 seconds.
+        Emits `counter_offer` to the driver via WebSocket.
+      parameters:
+        - $ref: '#/components/parameters/BidId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CounterRequest'
+      responses:
+        "200":
+          description: Counter offer created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CounterResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "409":
+          $ref: '#/components/responses/Conflict'
+        "410":
+          $ref: '#/components/responses/Gone'
+        "500":
+          $ref: '#/components/responses/ServerError'
+
+  /bids/counter/{counter_id}/respond:
+    post:
+      tags: [Bids]
+      summary: Driver responds to a counter offer
+      description: |
+        Driver accepts or rejects the passenger's counter offer.
+        On accept: same behaviour as POST /accept (ride matched, others rejected).
+        On reject: emits `counter_response` with accepted=false to the passenger.
+      parameters:
+        - $ref: '#/components/parameters/CounterId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RespondRequest'
+      responses:
+        "200":
+          description: Counter response recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespondResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "410":
+          $ref: '#/components/responses/Gone'
+        "500":
+          $ref: '#/components/responses/ServerError'
+
+components:
+  schemas:
+    BidSubmitRequest:
+      type: object
+      required: [ride_id, offered_price, eta_minutes]
+      properties:
+        ride_id:
+          type: string
+          format: uuid
+          example: "eeee0000-0000-0000-0000-000000000005"
+        offered_price:
+          type: number
+          minimum: 50
+          maximum: 5000
+          example: 350
+          description: Price in PKR
+        eta_minutes:
+          type: integer
+          minimum: 1
+          maximum: 60
+          example: 5
+
+    BidSubmitResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        bid_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+
+    BidItem:
+      type: object
+      properties:
+        bid_id:
+          type: string
+          format: uuid
+        driver_id:
+          type: string
+          format: uuid
+        driver_name:
+          type: string
+          nullable: true
+          example: "Ahmed"
+        driver_rating:
+          type: number
+          nullable: true
+          example: 4.8
+        offered_price:
+          type: number
+          example: 350
+        eta_minutes:
+          type: integer
+          example: 5
+        status:
+          type: string
+          enum: [active, accepted, rejected, expired, countered]
+        expires_at:
+          type: string
+          format: date-time
+
+    BidListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        bids:
+          type: array
+          items:
+            $ref: '#/components/schemas/BidItem'
+
+    AcceptResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        ride_accepted:
+          type: boolean
+          example: true
+        driver_id:
+          type: string
+          format: uuid
+        agreed_price:
+          type: number
+          example: 350
+
+    CounterRequest:
+      type: object
+      required: [counter_price]
+      properties:
+        counter_price:
+          type: number
+          minimum: 50
+          maximum: 5000
+          example: 300
+          description: Proposed price in PKR
+
+    CounterResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        counter_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+
+    RespondRequest:
+      type: object
+      required: [accept]
+      properties:
+        accept:
+          type: boolean
+          example: true
+          description: true to accept the counter, false to reject
+
+    RespondResponse:
+      oneOf:
+        - $ref: '#/components/schemas/AcceptResponse'
+        - type: object
+          properties:
+            success:
+              type: boolean
+              example: true
+            accepted:
+              type: boolean
+              example: false
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          enum:
+            - MISSING_FIELDS
+            - INVALID_RIDE_ID
+            - INVALID_BID_ID
+            - INVALID_COUNTER_ID
+            - INVALID_PRICE
+            - INVALID_ETA
+            - INVALID_COUNTER_PRICE
+            - MISSING_COUNTER_PRICE
+            - MISSING_ACCEPT
+            - DRIVER_ONLY
+            - PASSENGER_ONLY
+            - DRIVER_NOT_ACTIVE
+            - FORBIDDEN
+            - RIDE_NOT_FOUND
+            - BID_NOT_FOUND
+            - COUNTER_NOT_FOUND
+            - RIDE_NOT_AVAILABLE
+            - BID_NOT_ACTIVE
+            - BID_EXPIRED
+            - COUNTER_NOT_PENDING
+            - COUNTER_EXPIRED
+            - DUPLICATE_BID
+            - RATE_LIMIT_EXCEEDED
+            - SERVER_ERROR
+        message:
+          type: string
+
+  parameters:
+    RideId:
+      name: ride_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    BidId:
+      name: bid_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    CounterId:
+      name: counter_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Invalid or missing input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing or invalid JWT
+    Forbidden:
+      description: Not authorised to perform this action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: State conflict (e.g. ride not available, duplicate bid)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Gone:
+      description: Resource expired or no longer in required state
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimit:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,0 +1,291 @@
+openapi: 3.0.3
+info:
+  title: Zamzo Authentication API
+  description: Phone OTP authentication for Pakistan's zero-commission ride-hailing app
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000/api
+    description: Local development
+  - url: https://your-domain.com/api
+    description: Production
+
+tags:
+  - name: Authentication
+    description: OTP login, verification, and token refresh
+
+paths:
+  /auth/send-otp:
+    post:
+      tags: [Authentication]
+      summary: Send OTP to phone number
+      description: |
+        Generates a 6-digit OTP (valid 10 min) and sends it via SMS.
+        Rate limited to 5 requests per phone per 24 hours.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendOtpRequest'
+            example:
+              phone_number: "03001234567"
+      responses:
+        "200":
+          description: OTP sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendOtpResponse'
+        "400":
+          description: Invalid phone number
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: INVALID_PHONE
+                message: "Use Pakistan format: 03XXXXXXXXX or +923XXXXXXXXX"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: RATE_LIMIT_EXCEEDED
+                message: "Max 5 OTP requests per 24 hours. Try again later."
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/verify-otp:
+    post:
+      tags: [Authentication]
+      summary: Verify OTP and receive JWT token
+      description: |
+        Verifies the 6-digit OTP against the stored hash.
+        Creates the user if they don't exist.
+        Returns a JWT valid for 30 days.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOtpRequest'
+            example:
+              otp_id: "550e8400-e29b-41d4-a716-446655440000"
+              otp_code: "123456"
+      responses:
+        "200":
+          description: OTP verified, JWT returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyOtpResponse'
+        "400":
+          description: Invalid input or wrong OTP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_input:
+                  value:
+                    success: false
+                    error: INVALID_INPUT
+                    message: "otp_id is required"
+                invalid_otp:
+                  value:
+                    success: false
+                    error: INVALID_OTP
+                    message: "Invalid OTP code"
+        "401":
+          description: OTP expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: OTP_EXPIRED
+                message: "OTP has expired. Request a new one."
+        "429":
+          description: Too many wrong attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error: ATTEMPTS_EXCEEDED
+                message: "Too many failed OTP attempts"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/refresh-token:
+    post:
+      tags: [Authentication]
+      summary: Refresh JWT token
+      description: |
+        Issues a new 30-day JWT from an existing one.
+        Accepts expired tokens up to 90 days old.
+        Verifies signature before issuing new token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        "200":
+          description: New JWT issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshTokenResponse'
+        "401":
+          description: Invalid or too-old token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_token:
+                  value:
+                    success: false
+                    error: INVALID_TOKEN
+                    message: "Invalid token"
+                token_expired:
+                  value:
+                    success: false
+                    error: TOKEN_EXPIRED
+                    message: "Token is too old to refresh"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    SendOtpRequest:
+      type: object
+      required: [phone_number]
+      properties:
+        phone_number:
+          type: string
+          description: Pakistan phone number (03XXXXXXXXX or +923XXXXXXXXX)
+          pattern: '^(03\d{9}|\+923\d{9})$'
+          example: "03001234567"
+
+    SendOtpResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        otp_id:
+          type: string
+          format: uuid
+          description: UUID identifying this OTP; pass to /verify-otp
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        message:
+          type: string
+          example: "OTP sent to phone"
+
+    VerifyOtpRequest:
+      type: object
+      required: [otp_id, otp_code]
+      properties:
+        otp_id:
+          type: string
+          format: uuid
+          description: otp_id from /send-otp response
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        otp_code:
+          type: string
+          pattern: '^\d{6}$'
+          description: 6-digit OTP received via SMS
+          example: "123456"
+
+    VerifyOtpResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        token:
+          type: string
+          description: JWT token (30 days)
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        user_id:
+          type: string
+          format: uuid
+          example: "660e8400-e29b-41d4-a716-446655440001"
+        expires_in:
+          type: string
+          example: "30d"
+
+    RefreshTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: Existing JWT (expired is OK within 90-day grace window)
+
+    RefreshTokenResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        token:
+          type: string
+          description: New JWT valid for 30 days
+        expires_in:
+          type: string
+          example: "30d"
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          description: Machine-readable error code
+          enum:
+            - INVALID_PHONE
+            - INVALID_OTP
+            - OTP_EXPIRED
+            - INVALID_INPUT
+            - RATE_LIMIT_EXCEEDED
+            - ATTEMPTS_EXCEEDED
+            - INVALID_TOKEN
+            - TOKEN_EXPIRED
+            - SERVER_ERROR
+        message:
+          type: string
+          description: Human-readable description
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - BearerAuth: []

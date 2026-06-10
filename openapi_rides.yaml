@@ -1,0 +1,278 @@
+openapi: 3.0.3
+info:
+  title: Zamzo Ride Request API
+  description: GPS-based ride requests with real-time driver notification
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:3000/api
+  - url: https://your-domain.com/api
+
+security:
+  - BearerAuth: []
+
+tags:
+  - name: Rides
+    description: Ride request, lookup, and cancellation
+
+paths:
+  /rides/request:
+    post:
+      tags: [Rides]
+      summary: Request a ride
+      description: |
+        Creates a ride with a 5-minute expiry.
+        Broadcasts ride_requested to nearby drivers via WebSocket.
+        Rate limited: 10/hour, max 3 concurrent active rides.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RideRequest'
+      responses:
+        "200":
+          description: Ride created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideRequestResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "429":
+          $ref: '#/components/responses/RateLimit'
+        "500":
+          $ref: '#/components/responses/ServerError'
+
+  /rides/{id}:
+    get:
+      tags: [Rides]
+      summary: Get ride details
+      parameters:
+        - $ref: '#/components/parameters/RideId'
+      responses:
+        "200":
+          description: Ride details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RideDetails'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Rides]
+      summary: Cancel ride (passenger only)
+      parameters:
+        - $ref: '#/components/parameters/RideId'
+      responses:
+        "200":
+          description: Ride cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelResponse'
+        "400":
+          $ref: '#/components/responses/BadRequest'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+
+  /rides/{id}/nearby-drivers:
+    get:
+      tags: [Rides]
+      summary: Get drivers within 5km of pickup
+      parameters:
+        - $ref: '#/components/parameters/RideId'
+      responses:
+        "200":
+          description: List of nearby drivers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NearbyDriversResponse'
+        "404":
+          $ref: '#/components/responses/NotFound'
+
+components:
+  schemas:
+    RideRequest:
+      type: object
+      required: [pickup_lat, pickup_lng, dropoff_lat, dropoff_lng]
+      properties:
+        pickup_lat:
+          type: number
+          minimum: -90
+          maximum: 90
+          example: 33.6844
+        pickup_lng:
+          type: number
+          minimum: -180
+          maximum: 180
+          example: 73.0479
+        dropoff_lat:
+          type: number
+          minimum: -90
+          maximum: 90
+          example: 33.7294
+        dropoff_lng:
+          type: number
+          minimum: -180
+          maximum: 180
+          example: 73.0931
+
+    RideRequestResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        ride_id:
+          type: string
+          format: uuid
+        estimated_fare:
+          type: integer
+          description: PKR amount (100 base + 20/km)
+          example: 220
+        expires_at:
+          type: string
+          format: date-time
+
+    RideDetails:
+      type: object
+      properties:
+        success:
+          type: boolean
+        ride_id:
+          type: string
+          format: uuid
+        passenger_id:
+          type: string
+          format: uuid
+        pickup_lat:
+          type: number
+        pickup_lng:
+          type: number
+        dropoff_lat:
+          type: number
+        dropoff_lng:
+          type: number
+        status:
+          type: string
+          enum: [requested, accepted, in_progress, completed, cancelled]
+        estimated_fare:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+
+    CancelResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Ride cancelled
+
+    NearbyDriversResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        drivers:
+          type: array
+          items:
+            type: object
+            properties:
+              driver_id:
+                type: string
+              distance_km:
+                type: number
+              current_lat:
+                type: number
+              current_lng:
+                type: number
+              eta_minutes:
+                type: integer
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          enum:
+            - INVALID_COORDINATES
+            - SAME_LOCATION
+            - RATE_LIMIT_EXCEEDED
+            - TOO_MANY_ACTIVE_RIDES
+            - FORBIDDEN
+            - NOT_FOUND
+            - RIDE_EXPIRED
+            - ALREADY_CANCELLED
+            - RIDE_COMPLETED
+            - RIDE_IN_PROGRESS
+            - MISSING_LOCATION
+            - SERVER_ERROR
+        message:
+          type: string
+
+  parameters:
+    RideId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing or invalid JWT
+    Forbidden:
+      description: Not authorised to access this resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Ride not found or expired
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimit:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
