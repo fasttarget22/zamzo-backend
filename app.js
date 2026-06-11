@@ -21,9 +21,9 @@ const corsOrigin = process.env.ALLOWED_ORIGINS
   : "*";
 app.use(cors({ origin: corsOrigin }));
 
-// Body parsing — 1 MB cap prevents oversized JSON payload attacks
-app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: false, limit: "1mb" }));
+// Body parsing — 5 MB cap to accommodate base64-encoded images for /api/upload/image
+app.use(express.json({ limit: "5mb" }));
+app.use(express.urlencoded({ extended: false, limit: "5mb" }));
 
 // ─── Health endpoint ────────────────────────────────────────────────────────
 // Returns fast static info + a lightweight DB ping. Used by load balancers,
@@ -105,6 +105,7 @@ const routes = [
   ["/api/payments",     "./src/routes/payments"],
   ["/api/share-rides",  "./src/routes/shareRides"],
   ["/api/referrals",    "./src/routes/referrals"],
+  ["/api/upload",       "./src/routes/upload"],
 ];
 
 for (const [path, mod] of routes) {

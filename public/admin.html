@@ -566,6 +566,18 @@ function decodeJWT(t) {
   catch { return null; }
 }
 
+// ─── Image thumbnail helper ──────────────────────────────────
+function imgThumb(url, label) {
+  if (!url) return '';
+  return `<a href="${url}" target="_blank" style="display:block;text-align:center;text-decoration:none">
+    <img src="${url}" alt="${label}"
+      style="width:80px;height:60px;object-fit:cover;border-radius:6px;border:1.5px solid var(--border);display:block"
+      onerror="this.style.display='none';this.nextSibling.style.display='inline-block'">
+    <span style="display:none;font-size:11px;color:var(--blue)">📎 ${label}</span>
+    <div style="font-size:10px;color:var(--muted);margin-top:3px">${label}</div>
+  </a>`;
+}
+
 // ─── Toast ──────────────────────────────────────────────────
 function toast(msg, type = 'info') {
   const el = document.createElement('div');
@@ -837,11 +849,16 @@ async function loadVerifications(status = 'pending', tabEl = null) {
             <div class="verif-field"><strong>Plate:</strong>${v.car_registration || '—'}</div>
           </div>
           ${v.rejection_reason ? `<div style="background:var(--red-light);border-radius:6px;padding:8px 10px;font-size:12px;color:#991b1b;margin-top:8px"><strong>Reason:</strong> ${v.rejection_reason}</div>` : ''}
-          ${v.cnic_image_front ? `<div style="margin-top:10px;font-size:12px;color:var(--muted)">
-            ${v.cnic_image_front ? `<a href="${v.cnic_image_front}" target="_blank" style="color:var(--blue)">📎 CNIC Front</a>&nbsp;` : ''}
-            ${v.cnic_image_back ? `<a href="${v.cnic_image_back}" target="_blank" style="color:var(--blue)">📎 CNIC Back</a>&nbsp;` : ''}
-            ${v.driving_license ? `<a href="${v.driving_license}" target="_blank" style="color:var(--blue)">📎 License</a>&nbsp;` : ''}
-            ${v.car_photo ? `<a href="${v.car_photo}" target="_blank" style="color:var(--blue)">📎 Car Photo</a>` : ''}
+          ${(v.cnic_image_front||v.cnic_image_back||v.driving_license||v.car_photo||v.driver_photo) ? `
+          <div style="margin-top:12px">
+            <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Documents</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              ${imgThumb(v.cnic_image_front,'CNIC Front')}
+              ${imgThumb(v.cnic_image_back,'CNIC Back')}
+              ${imgThumb(v.driving_license,'License')}
+              ${imgThumb(v.car_photo,'Car')}
+              ${imgThumb(v.driver_photo,'Profile')}
+            </div>
           </div>` : ''}
           ${st === 'pending' ? `
           <div class="verif-actions">
@@ -948,7 +965,18 @@ async function viewVerification(driverId) {
         <div><strong>Submitted:</strong> ${fmt(v.submitted_at)}</div>
         ${v.rejection_reason ? `<div style="color:var(--red)"><strong>Rejected:</strong> ${v.rejection_reason}</div>` : ''}
         ${v.verification_date ? `<div><strong>Approved:</strong> ${fmt(v.verification_date)}</div>` : ''}
-      </div>`,
+      </div>
+      ${(v.cnic_image_front||v.cnic_image_back||v.driving_license||v.car_photo||v.driver_photo) ? `
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:14px">
+        <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">Documents</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          ${imgThumb(v.cnic_image_front,'CNIC Front')}
+          ${imgThumb(v.cnic_image_back,'CNIC Back')}
+          ${imgThumb(v.driving_license,'License')}
+          ${imgThumb(v.car_photo,'Car')}
+          ${imgThumb(v.driver_photo,'Profile')}
+        </div>
+      </div>` : ''}`,
       `<button class="btn btn-ghost" onclick="closeModal()">Close</button>
        ${v.status === 'pending' ? `<button class="btn btn-primary" onclick="closeModal();approveDriver('${driverId}')">Approve</button>
        <button class="btn btn-danger" onclick="closeModal();openRejectModal('${driverId}')">Reject</button>` : ''}`
