@@ -1,4 +1,5 @@
 require("dotenv").config();
+const path        = require("path");
 const express     = require("express");
 const cors        = require("cors");
 const helmet      = require("helmet");
@@ -76,6 +77,18 @@ app.get("/health", async (req, res) => {
       "/api/referrals",
     ],
   });
+});
+
+// ─── Static files & Admin UI ────────────────────────────────────────────────
+app.use(express.static(path.join(__dirname, "public")));
+
+// Serve admin dashboard at /admin with relaxed CSP to allow inline scripts
+app.get("/admin", (req, res) => {
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: https:; connect-src *;"
+  );
+  res.sendFile(path.join(__dirname, "public", "admin.html"));
 });
 
 // ─── Route registry ─────────────────────────────────────────────────────────
