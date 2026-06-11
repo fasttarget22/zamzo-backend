@@ -1,7 +1,7 @@
 const router = require("express").Router();
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
-const { randomUUID } = require("crypto");
+const { randomUUID, createHash, timingSafeEqual } = require("crypto");
 const supabase = require("../config/supabase");
 
 const BCRYPT_COST = 10;
@@ -200,14 +200,21 @@ router.post("/verify-otp", async (req, res) => {
     await supabase.from("otps").delete().eq("id", otp_id);
 
     const phone = record.phone_number;
+
+    // Insert only if the user doesn't exist yet — never overwrite user_type
+    // so that admin accounts stay admin after logging in.
+    await supabase
+      .from("users")
+      .upsert({ phone_number: phone, user_type: "passenger" }, { onConflict: "phone_number", ignoreDuplicates: true });
+
     const { data: user, error: upsertError } = await supabase
       .from("users")
-      .upsert({ phone_number: phone, user_type: "passenger" }, { onConflict: "phone_number" })
       .select("id, phone_number, user_type")
+      .eq("phone_number", phone)
       .single();
 
     if (upsertError || !user) {
-      console.error("[AUTH] User upsert:", upsertError?.message);
+      console.error("[AUTH] User fetch:", upsertError?.message);
       return res.status(500).json({
         success: false,
         error: "SERVER_ERROR",
@@ -279,6 +286,61 @@ router.post("/refresh-token", async (req, res) => {
       message: "Internal server error",
     });
   }
+});
+
+// POST /api/auth/test-driver-login — test phase, shared password from env
+router.post("/test-driver-login", async (req, res) => {
+  const { phone, password } = req.body || {};
+  if (!phone || !password)
+    return res.status(400).json({ success: false, error: "INVALID_INPUT", message: "phone and password are required" });
+
+  const testPass = process.env.TEST_DRIVER_PASSWORD;
+  if (!testPass)
+    return res.status(503).json({ success: false, error: "NOT_CONFIGURED", message: "Test driver login not configured" });
+
+  const ha = createHash("sha256").update(String(password)).digest();
+  const hb = createHash("sha256").update(String(testPass)).digest();
+  if (!timingSafeEqual(ha, hb))
+    return res.status(401).json({ success: false, error: "INVALID_CREDENTIALS", message: "Invalid phone or password" });
+
+  const { data: user } = await supabase.from("users").select("id, phone_number, user_type").eq("phone_number", phone).single();
+  if (!user || user.user_type !== "driver")
+    return res.status(403).json({ success: false, error: "WRONG_ROLE", message: "No driver account found with this phone number" });
+
+  const token = jwt.sign(
+    { userId: user.id, phoneNumber: user.phone_number, userType: "driver" },
+    jwtSecret(), { expiresIn: JWT_EXPIRY }
+  );
+  res.json({ success: true, token, user_id: user.id, phone: user.phone_number });
+});
+
+// POST /api/auth/test-passenger-login — test phase, shared password from env
+router.post("/test-passenger-login", async (req, res) => {
+  const { phone, password } = req.body || {};
+  if (!phone || !password)
+    return res.status(400).json({ success: false, error: "INVALID_INPUT", message: "phone and password are required" });
+
+  const testPass = process.env.TEST_PASSENGER_PASSWORD;
+  if (!testPass)
+    return res.status(503).json({ success: false, error: "NOT_CONFIGURED", message: "Test passenger login not configured" });
+
+  const ha = createHash("sha256").update(String(password)).digest();
+  const hb = createHash("sha256").update(String(testPass)).digest();
+  if (!timingSafeEqual(ha, hb))
+    return res.status(401).json({ success: false, error: "INVALID_CREDENTIALS", message: "Invalid phone or password" });
+
+  const { data: user } = await supabase.from("users").select("id, phone_number, user_type").eq("phone_number", phone).single();
+  if (!user)
+    return res.status(403).json({ success: false, error: "USER_NOT_FOUND", message: "No account found with this phone number" });
+
+  if (user.user_type === "driver")
+    return res.status(403).json({ success: false, error: "WRONG_ROLE", message: "Use the driver dashboard to login" });
+
+  const token = jwt.sign(
+    { userId: user.id, phoneNumber: user.phone_number, userType: user.user_type },
+    jwtSecret(), { expiresIn: JWT_EXPIRY }
+  );
+  res.json({ success: true, token, user_id: user.id, phone: user.phone_number });
 });
 
 module.exports = router;

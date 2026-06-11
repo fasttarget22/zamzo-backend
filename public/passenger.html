@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zamzo Passenger Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green:       #16a34a;
+  --green-hover: #15803d;
+  --green-light: #dcfce7;
+  --yellow:      #f59e0b;
+  --yellow-light:#fef3c7;
+  --red:         #ef4444;
+  --red-light:   #fee2e2;
+  --blue:        #3b82f6;
+  --blue-light:  #dbeafe;
+  --sidebar-bg:  #0f172a;
+  --sidebar-hover:#1e293b;
+  --bg:          #f1f5f9;
+  --white:       #ffffff;
+  --border:      #e2e8f0;
+  --text:        #0f172a;
+  --muted:       #64748b;
+  --radius:      10px;
+  --shadow:      0 1px 3px rgba(0,0,0,.08);
+  --shadow-md:   0 4px 12px rgba(0,0,0,.10);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+
+/* ── Toast ─────────────────────────────────────── */
+#toast {
+  position: fixed; top: 20px; right: 20px; z-index: 9999;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.toast-item {
+  padding: 12px 18px; border-radius: 8px; color: #fff;
+  font-weight: 500; font-size: 13px; box-shadow: var(--shadow-md);
+  animation: slide-in .2s ease; max-width: 320px;
+}
+.toast-item.success { background: var(--green); }
+.toast-item.error   { background: var(--red); }
+.toast-item.info    { background: var(--blue); }
+@keyframes slide-in { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:translateX(0); } }
+
+/* ── Modal ─────────────────────────────────────── */
+#modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45);
+  z-index: 1000; align-items: center; justify-content: center;
+}
+#modal-overlay.open { display: flex; }
+.modal {
+  background: var(--white); border-radius: 14px; padding: 28px;
+  width: 100%; max-width: 520px; box-shadow: 0 20px 40px rgba(0,0,0,.15);
+  max-height: 90vh; overflow-y: auto;
+}
+.modal h3 { font-size: 17px; font-weight: 700; margin-bottom: 20px; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+
+/* ── Forms ─────────────────────────────────────── */
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .4px; }
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%; padding: 10px 13px; border: 1.5px solid var(--border);
+  border-radius: 8px; font-size: 14px; font-family: inherit;
+  transition: border-color .15s;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none; border-color: var(--green);
+}
+
+/* ── Buttons ────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 16px; border-radius: 8px; font-size: 13px;
+  font-weight: 600; font-family: inherit; cursor: pointer;
+  border: none; transition: all .15s; white-space: nowrap;
+}
+.btn-primary  { background: var(--green); color: #fff; }
+.btn-primary:hover  { background: var(--green-hover); }
+.btn-danger   { background: var(--red); color: #fff; }
+.btn-danger:hover   { background: #dc2626; }
+.btn-ghost    { background: transparent; color: var(--muted); border: 1.5px solid var(--border); }
+.btn-ghost:hover    { background: var(--bg); }
+.btn-yellow   { background: var(--yellow); color: #fff; }
+.btn-yellow:hover   { background: #d97706; }
+.btn-sm { padding: 6px 11px; font-size: 12px; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ── Login Screen ───────────────────────────────── */
+#login-screen {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #0f172a 0%, #1a2e4a 100%);
+}
+.login-card {
+  background: var(--white); border-radius: 16px; padding: 40px;
+  width: 100%; max-width: 400px; box-shadow: 0 24px 48px rgba(0,0,0,.2);
+}
+.login-logo { display: flex; align-items: center; gap: 14px; margin-bottom: 32px; }
+.login-logo img {
+  width: 64px; height: 64px; object-fit: contain; border-radius: 12px;
+  background: #fff; padding: 4px;
+}
+.login-logo span { font-size: 26px; font-weight: 800; color: var(--text); letter-spacing: -.5px; }
+.login-logo small { font-size: 12px; color: var(--muted); display: block; font-weight: 400; margin-top: -2px; }
+.login-title { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+.login-sub   { color: var(--muted); font-size: 13px; margin-bottom: 28px; line-height: 1.5; }
+
+/* ── App Layout ─────────────────────────────────── */
+#app { display: none; }
+#app.open { display: flex; min-height: 100vh; }
+
+/* ── Sidebar ────────────────────────────────────── */
+#sidebar {
+  width: 230px; min-height: 100vh; background: var(--sidebar-bg);
+  display: flex; flex-direction: column; position: fixed; left: 0; top: 0; bottom: 0;
+  z-index: 100; transition: transform .25s;
+}
+.sidebar-logo {
+  padding: 16px 16px 14px; display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+}
+.sidebar-logo img {
+  width: 42px; height: 42px; object-fit: contain; border-radius: 9px;
+  background: rgba(255,255,255,.08); padding: 4px; flex-shrink: 0;
+}
+.sidebar-logo span { font-size: 17px; font-weight: 800; color: #fff; letter-spacing: -.3px; }
+.sidebar-logo small { font-size: 10px; color: #64748b; display: block; font-weight: 400; }
+.sidebar-nav { flex: 1; padding: 12px 10px; overflow-y: auto; }
+.nav-item {
+  display: flex; align-items: center; gap: 11px; padding: 10px 12px;
+  border-radius: 8px; cursor: pointer; color: #94a3b8;
+  font-size: 13.5px; font-weight: 500; margin-bottom: 2px;
+  transition: all .15s; user-select: none;
+}
+.nav-item:hover   { background: var(--sidebar-hover); color: #e2e8f0; }
+.nav-item.active  { background: var(--blue); color: #fff; }
+.nav-item .icon   { font-size: 16px; width: 20px; text-align: center; flex-shrink: 0; }
+.nav-badge {
+  margin-left: auto; background: var(--red); color: #fff;
+  font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px;
+}
+.nav-item.active .nav-badge { background: rgba(255,255,255,.3); }
+.sidebar-footer {
+  padding: 14px; border-top: 1px solid rgba(255,255,255,.07);
+}
+.admin-badge {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px; border-radius: 8px; background: var(--sidebar-hover);
+}
+.admin-avatar {
+  width: 32px; height: 32px; background: var(--blue); border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: #fff; font-weight: 700; flex-shrink: 0;
+}
+.admin-info span { display: block; font-size: 12px; color: #e2e8f0; font-weight: 600; }
+.admin-info small { font-size: 11px; color: #64748b; }
+.logout-btn {
+  margin-left: auto; background: none; border: none; color: #64748b;
+  cursor: pointer; font-size: 16px; padding: 4px;
+}
+.logout-btn:hover { color: var(--red); }
+
+/* ── Main ───────────────────────────────────────── */
+#main { margin-left: 230px; flex: 1; display: flex; flex-direction: column; }
+.page-header {
+  background: var(--white); padding: 18px 28px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 50;
+}
+.page-header h2 { font-size: 17px; font-weight: 700; }
+.page-header .subtitle { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.content { padding: 24px 28px; flex: 1; }
+.section { display: none; }
+.section.active { display: block; }
+
+/* ── Cards ──────────────────────────────────────── */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat-card {
+  background: var(--white); border-radius: var(--radius); padding: 20px;
+  box-shadow: var(--shadow); border: 1px solid var(--border);
+}
+.stat-card .stat-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; margin-bottom: 12px;
+}
+.stat-card .stat-num  { font-size: 26px; font-weight: 800; line-height: 1; }
+.stat-card .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; font-weight: 500; }
+.icon-green  { background: var(--green-light); }
+.icon-yellow { background: var(--yellow-light); }
+.icon-red    { background: var(--red-light); }
+.icon-blue   { background: var(--blue-light); }
+
+/* ── Tables ─────────────────────────────────────── */
+.card {
+  background: var(--white); border-radius: var(--radius);
+  box-shadow: var(--shadow); border: 1px solid var(--border); overflow: hidden;
+  margin-bottom: 20px;
+}
+.card-header {
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.card-header h3 { font-size: 15px; font-weight: 700; }
+.card-body { padding: 0; }
+table { width: 100%; border-collapse: collapse; }
+th {
+  padding: 11px 16px; text-align: left; font-size: 11px;
+  font-weight: 700; color: var(--muted); text-transform: uppercase;
+  letter-spacing: .5px; background: #f8fafc; border-bottom: 1px solid var(--border);
+}
+td {
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  font-size: 13px; vertical-align: middle;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #fafafa; }
+.table-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ── Badges ─────────────────────────────────────── */
+.badge {
+  display: inline-block; padding: 3px 9px; border-radius: 20px;
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px;
+}
+.badge-green  { background: var(--green-light); color: #166534; }
+.badge-yellow { background: var(--yellow-light); color: #92400e; }
+.badge-red    { background: var(--red-light); color: #991b1b; }
+.badge-blue   { background: var(--blue-light); color: #1e40af; }
+.badge-gray   { background: #f1f5f9; color: var(--muted); }
+
+/* ── Empty state ────────────────────────────────── */
+.empty {
+  text-align: center; padding: 48px 20px; color: var(--muted);
+}
+.empty .empty-icon { font-size: 40px; margin-bottom: 12px; }
+.empty p { font-size: 14px; }
+
+/* ── Loading ────────────────────────────────────── */
+.loading {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 40px; color: var(--muted); font-size: 14px;
+}
+.spinner {
+  width: 20px; height: 20px; border: 2px solid var(--border);
+  border-top-color: var(--green); border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Tabs ───────────────────────────────────────── */
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; background: var(--white); padding: 4px; border-radius: 9px; border: 1px solid var(--border); width: fit-content; }
+.tab { padding: 8px 16px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--muted); transition: all .15s; }
+.tab.active { background: var(--blue); color: #fff; }
+
+/* ── Bid card ────────────────────────────────────── */
+.bid-card { background: var(--white); border-radius: var(--radius); border: 1.5px solid var(--border); padding: 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 16px; }
+.bid-price { font-size: 22px; font-weight: 800; color: var(--green); min-width: 80px; }
+.bid-meta { flex: 1; font-size: 13px; color: var(--muted); }
+.bid-meta strong { color: var(--text); display: block; font-size: 14px; }
+.bid-actions { display: flex; gap: 8px; }
+
+/* ── Location / fare card ───────────────────────── */
+.location-card { background: var(--white); border-radius: var(--radius); border: 1px solid var(--border); padding: 24px; box-shadow: var(--shadow); margin-bottom: 20px; }
+.fare-estimate { background: var(--green-light); border: 1px solid #bbf7d0; border-radius: 10px; padding: 16px; text-align: center; margin: 12px 0; }
+.fare-estimate .fare-num { font-size: 32px; font-weight: 800; color: var(--green); }
+.fare-estimate .fare-lbl { font-size: 12px; color: #166534; margin-top: 2px; }
+
+/* ── Stars ──────────────────────────────────────── */
+.stars-row { display: flex; gap: 4px; justify-content: center; margin: 16px 0; }
+.star-btn { background: none; border: none; font-size: 32px; cursor: pointer; opacity: .3; transition: opacity .1s; line-height: 1; }
+.star-btn.active { opacity: 1; }
+.stars-display { display: flex; gap: 2px; }
+.stars-display .s { font-size: 14px; opacity: .3; }
+.stars-display .s.lit { opacity: 1; }
+
+/* ── Referral code box ──────────────────────────── */
+.referral-box { background: var(--blue-light); border: 2px solid #93c5fd; border-radius: 12px; padding: 24px; text-align: center; }
+.referral-code { font-size: 36px; font-weight: 800; color: var(--blue); letter-spacing: 4px; font-family: monospace; margin: 12px 0; }
+
+/* ── SOS btn ────────────────────────────────────── */
+.sos-btn { margin: 12px 14px; padding: 11px; background: var(--red); color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; text-align: center; transition: background .15s; letter-spacing: .3px; width: calc(100% - 28px); }
+.sos-btn:hover { background: #dc2626; }
+
+/* ── Info box ───────────────────────────────────── */
+.info-box { background: var(--blue-light); border: 1px solid #93c5fd; border-radius: 10px; padding: 14px 18px; font-size: 13px; color: #1e40af; margin-bottom: 16px; line-height: 1.6; }
+.info-box.warning { background: var(--yellow-light); border-color: #fde68a; color: #92400e; }
+.info-box.success { background: var(--green-light); border-color: #86efac; color: #166534; }
+.info-box.danger  { background: var(--red-light); border-color: #fca5a5; color: #991b1b; }
+
+/* ── Pulse animation ────────────────────────────── */
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.4); }
+  50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
+}
+.pulse { animation: pulse 1.5s infinite; }
+
+/* ── Mobile ─────────────────────────────────────── */
+@media (max-width: 768px) {
+  #sidebar { transform: translateX(-100%); z-index: 200; }
+  #sidebar.open { transform: translateX(0); }
+  #main { margin-left: 0 !important; }
+  .burger { display: flex !important; }
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .content { padding: 16px; }
+  .page-header { padding: 14px 16px; }
+  .bid-card { flex-direction: column; align-items: flex-start; }
+}
+.burger { display: none; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 18px; background: var(--white); }
+.overlay-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 150; }
+.overlay-backdrop.open { display: block; }
+</style>
+</head>
+<body>
+
+<!-- Toast container -->
+<div id="toast"></div>
+
+<!-- Modal overlay -->
+<div id="modal-overlay">
+  <div class="modal" id="modal-box">
+    <h3 id="modal-title">Modal</h3>
+    <div id="modal-body"></div>
+    <div class="modal-actions" id="modal-actions"></div>
+  </div>
+</div>
+
+<!-- Mobile sidebar backdrop -->
+<div class="overlay-backdrop" id="sidebar-backdrop" onclick="closeSidebar()"></div>
+
+<!-- ═══════════════════════════════════════════════ LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <img src="logo.png" alt="Zamzo" onerror="this.style.display='none'">
+      <div>
+        <span>Zamzo</span>
+        <small>Passenger Portal</small>
+      </div>
+    </div>
+    <h2 class="login-title">Passenger Sign In</h2>
+    <p class="login-sub">Enter your registered phone number and the shared passenger password to book rides.</p>
+    <div class="form-group">
+      <label>Phone Number</label>
+      <input id="inp-phone" type="tel" placeholder="03001234567"
+             onkeydown="if(event.key==='Enter')document.getElementById('inp-password').focus()" />
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input id="inp-password" type="password" placeholder="••••••••"
+             onkeydown="if(event.key==='Enter')doLogin()" />
+    </div>
+    <button class="btn btn-primary" id="login-btn" style="width:100%;margin-top:4px" onclick="doLogin()">Sign In →</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ DASHBOARD APP -->
+<div id="app">
+
+  <!-- Sidebar -->
+  <nav id="sidebar">
+    <div class="sidebar-logo">
+      <img src="logo.png" alt="Zamzo" onerror="this.style.display='none'">
+      <div>
+        <span>Zamzo</span>
+        <small>Passenger Portal</small>
+      </div>
+    </div>
+
+    <div class="sidebar-nav">
+      <div class="nav-item active" onclick="showSection('overview')" id="nav-overview">
+        <span class="icon">📊</span> Overview
+      </div>
+      <div class="nav-item" onclick="showSection('request')" id="nav-request">
+        <span class="icon">🚕</span> Request Ride
+      </div>
+      <div class="nav-item" onclick="showSection('myrides')" id="nav-myrides">
+        <span class="icon">📋</span> My Rides
+        <span class="nav-badge" id="badge-myrides" style="display:none">0</span>
+      </div>
+      <div class="nav-item" onclick="showSection('history')" id="nav-history">
+        <span class="icon">📜</span> History
+      </div>
+      <div class="nav-item" onclick="showSection('ratings')" id="nav-ratings">
+        <span class="icon">⭐</span> Rate Driver
+        <span class="nav-badge" id="badge-ratings" style="display:none">0</span>
+      </div>
+      <div class="nav-item" onclick="showSection('referral')" id="nav-referral">
+        <span class="icon">🎁</span> Referral
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="sos-btn pulse" onclick="doSOS()">🆘 SOS Emergency</button>
+      <div class="admin-badge" style="margin-top:10px">
+        <div class="admin-avatar" id="pass-avatar">P</div>
+        <div class="admin-info">
+          <span id="pass-phone-display">Passenger</span>
+          <small>Passenger Account</small>
+        </div>
+        <button class="logout-btn" onclick="doLogout()" title="Logout">⏻</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main content -->
+  <div id="main">
+    <div class="page-header">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="burger" onclick="openSidebar()">☰</button>
+        <div>
+          <h2 id="page-title">Overview</h2>
+          <div class="subtitle" id="page-subtitle">Zamzo Pakistan · Zero Commission</div>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="reloadSection()">↻ Refresh</button>
+    </div>
+
+    <div class="content">
+
+      <!-- ── OVERVIEW ── -->
+      <div class="section active" id="section-overview">
+        <div class="stats-grid" id="pass-stats">
+          <div class="loading"><div class="spinner"></div> Loading…</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="card">
+            <div class="card-header">
+              <h3>🚕 Book a Ride</h3>
+              <button class="btn btn-primary btn-sm" onclick="showSection('request')">Request Now</button>
+            </div>
+            <div class="card-body" style="padding:20px">
+              <p style="color:var(--muted);font-size:13px;line-height:1.7">
+                Choose your pickup and dropoff from 8 major Karachi locations.<br>
+                Drivers will bid on your ride — accept the best offer!
+              </p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>🎁 Referral Program</h3>
+              <button class="btn btn-ghost btn-sm" onclick="showSection('referral')">View Code</button>
+            </div>
+            <div class="card-body" id="overview-referral" style="padding:20px">
+              <div class="loading"><div class="spinner"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── REQUEST RIDE ── -->
+      <div class="section" id="section-request">
+        <div class="location-card">
+          <h3 style="margin-bottom:20px;font-size:16px;font-weight:700">🚕 Request a Ride</h3>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+            <div class="form-group" style="margin-bottom:0">
+              <label>Pickup Location <span style="color:var(--red)">*</span></label>
+              <select id="sel-pickup" onchange="updateFareEstimate()">
+                <option value="">— Select Pickup —</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label>Dropoff Location <span style="color:var(--red)">*</span></label>
+              <select id="sel-dropoff" onchange="updateFareEstimate()">
+                <option value="">— Select Dropoff —</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="fare-estimate-box" style="display:none">
+            <!-- filled by JS -->
+          </div>
+
+          <button class="btn btn-primary" id="request-ride-btn" style="width:100%;margin-top:8px;padding:12px;font-size:15px" onclick="doRequestRide()" disabled>
+            🚕 Request Ride
+          </button>
+          <p style="font-size:12px;color:var(--muted);margin-top:10px;text-align:center;line-height:1.6">
+            After requesting, drivers in the area will bid on your ride.<br>
+            Go to <strong>My Rides</strong> to accept a bid.
+          </p>
+        </div>
+      </div>
+
+      <!-- ── MY RIDES ── -->
+      <div class="section" id="section-myrides">
+        <div id="myrides-body">
+          <div class="loading"><div class="spinner"></div> Loading…</div>
+        </div>
+      </div>
+
+      <!-- ── HISTORY ── -->
+      <div class="section" id="section-history">
+        <div class="card">
+          <div class="card-header"><h3>📜 Ride History</h3></div>
+          <div class="card-body" id="history-body">
+            <div class="loading"><div class="spinner"></div> Loading…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── RATINGS ── -->
+      <div class="section" id="section-ratings">
+        <div id="ratings-body">
+          <div class="loading"><div class="spinner"></div> Loading…</div>
+        </div>
+      </div>
+
+      <!-- ── REFERRAL ── -->
+      <div class="section" id="section-referral">
+        <div id="referral-body">
+          <div class="loading"><div class="spinner"></div> Loading…</div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════════
+const API = 'https://zamzo-backend.onrender.com';
+let token = localStorage.getItem('zamzo_passenger_token') || '';
+let currentUser = null;
+let currentSection = 'overview';
+let selectedStars = 0;
+
+// ── Karachi preset locations ─────────────────────────────
+const KARACHI = [
+  { id: 'dha6',    name: 'DHA Phase 6',        lat: 24.7950, lng: 67.0650 },
+  { id: 'clifton', name: 'Clifton',             lat: 24.8131, lng: 67.0328 },
+  { id: 'saddar',  name: 'Saddar',              lat: 24.8607, lng: 67.0105 },
+  { id: 'gulshan', name: 'Gulshan-e-Iqbal',     lat: 24.9281, lng: 67.1134 },
+  { id: 'pechs',   name: 'PECHS',               lat: 24.8766, lng: 67.0630 },
+  { id: 'nn',      name: 'North Nazimabad',     lat: 24.9394, lng: 67.0436 },
+  { id: 'airport', name: 'Karachi Airport',     lat: 24.9064, lng: 67.1606 },
+  { id: 'malir',   name: 'Malir',               lat: 24.8899, lng: 67.2178 },
+];
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 +
+    Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) * Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function estimateFare(distKm) {
+  return Math.round(100 + distKm * 20);
+}
+
+// ─── Utility ────────────────────────────────────────────────
+function hdrs(extra = {}) {
+  return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`, ...extra };
+}
+async function api(method, path, body = null) {
+  const opts = { method, headers: hdrs() };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(`${API}${path}`, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || data.error || `HTTP ${res.status}`);
+  return data;
+}
+function fmt(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' });
+}
+function fmtDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-PK', { dateStyle: 'medium' });
+}
+function decodeJWT(t) {
+  try { return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }
+  catch { return null; }
+}
+function setLoading(elId, msg = 'Loading…') {
+  const el = document.getElementById(elId);
+  if (el) el.innerHTML = `<div class="loading"><div class="spinner"></div> ${msg}</div>`;
+}
+
+// ─── Toast ──────────────────────────────────────────────────
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast-item ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ─── Modal ──────────────────────────────────────────────────
+function openModal(title, bodyHTML, actions) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = bodyHTML;
+  document.getElementById('modal-actions').innerHTML = actions;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  selectedStars = 0;
+}
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+});
+
+// ─── Sidebar mobile ─────────────────────────────────────────
+function openSidebar() {
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('sidebar-backdrop').classList.add('open');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-backdrop').classList.remove('open');
+}
+
+// ═══════════════════════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════════════════════
+async function doLogin() {
+  const phone    = document.getElementById('inp-phone').value.trim();
+  const password = document.getElementById('inp-password').value;
+  if (!phone || !password) { toast('Phone and password are required', 'error'); return; }
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try {
+    const res = await fetch(`${API}/api/auth/test-passenger-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, password })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.token) throw new Error(data.message || 'Login failed');
+    token = data.token;
+    localStorage.setItem('zamzo_passenger_token', token);
+    startDashboard(decodeJWT(token));
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Sign In →';
+  }
+}
+
+function doLogout() {
+  localStorage.removeItem('zamzo_passenger_token');
+  token = ''; currentUser = null;
+  document.getElementById('app').classList.remove('open');
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('inp-phone').value = '';
+  document.getElementById('inp-password').value = '';
+}
+
+// ═══════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════
+function startDashboard(payload) {
+  currentUser = payload;
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').classList.add('open');
+  const phone = payload.phoneNumber || payload.userId || 'Passenger';
+  document.getElementById('pass-phone-display').textContent = phone;
+  document.getElementById('pass-avatar').textContent = phone.slice(-2);
+  populateLocationSelects();
+  loadSection('overview');
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (token) {
+    const p = decodeJWT(token);
+    if (p && p.userType !== 'driver' && p.exp * 1000 > Date.now()) {
+      startDashboard(p); return;
+    }
+    localStorage.removeItem('zamzo_passenger_token'); token = '';
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════════
+const SECTION_META = {
+  overview: { title: 'Overview',       subtitle: 'Your passenger dashboard' },
+  request:  { title: 'Request a Ride', subtitle: 'Book a new ride in Karachi' },
+  myrides:  { title: 'My Rides',       subtitle: 'Your active and pending rides' },
+  history:  { title: 'History',        subtitle: 'Completed and cancelled rides' },
+  ratings:  { title: 'Rate Driver',    subtitle: 'Rate drivers from completed rides' },
+  referral: { title: 'Referral',       subtitle: 'Share your referral code and earn' },
+};
+
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const sec = document.getElementById(`section-${name}`);
+  const nav = document.getElementById(`nav-${name}`);
+  if (sec) sec.classList.add('active');
+  if (nav) nav.classList.add('active');
+  const meta = SECTION_META[name] || {};
+  document.getElementById('page-title').textContent = meta.title || name;
+  document.getElementById('page-subtitle').textContent = meta.subtitle || '';
+  currentSection = name;
+  loadSection(name);
+  closeSidebar();
+}
+
+function reloadSection() { loadSection(currentSection); }
+
+function loadSection(name) {
+  const loaders = {
+    overview: loadOverview,
+    request:  loadRequest,
+    myrides:  loadMyRides,
+    history:  loadHistory,
+    ratings:  loadRatings,
+    referral: loadReferral,
+  };
+  if (loaders[name]) loaders[name]();
+}
+
+// ═══════════════════════════════════════════════════════════
+// OVERVIEW
+// ═══════════════════════════════════════════════════════════
+async function loadOverview() {
+  setLoading('pass-stats');
+  setLoading('overview-referral');
+  try {
+    const [myRidesRes, histRes, refRes] = await Promise.allSettled([
+      api('GET', '/api/rides/mine'),
+      api('GET', '/api/rides/history'),
+      api('GET', '/api/referrals/my-code'),
+    ]);
+
+    const myRides = myRidesRes.status === 'fulfilled' ? (myRidesRes.value.rides || []) : [];
+    const hist    = histRes.status   === 'fulfilled' ? (histRes.value.rides   || []) : [];
+    const ref     = refRes.status    === 'fulfilled' ? refRes.value : {};
+
+    document.getElementById('pass-stats').innerHTML = `
+      <div class="stat-card">
+        <div class="stat-icon icon-blue">🚕</div>
+        <div class="stat-num">${myRides.length}</div>
+        <div class="stat-label">Active Rides</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon icon-green">✅</div>
+        <div class="stat-num">${hist.filter(r => r.status === 'completed').length}</div>
+        <div class="stat-label">Completed Rides</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon icon-yellow">🎁</div>
+        <div class="stat-num">${ref.referral_count || ref.total_referrals || 0}</div>
+        <div class="stat-label">Referrals Made</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon icon-red">📜</div>
+        <div class="stat-num">${hist.length}</div>
+        <div class="stat-label">Total Trips</div>
+      </div>
+    `;
+
+    // Referral overview card
+    const refCode = ref.referral_code || ref.code;
+    document.getElementById('overview-referral').innerHTML = refCode
+      ? `<div style="text-align:center">
+           <div style="font-size:13px;color:var(--muted);margin-bottom:8px">Your referral code</div>
+           <div style="font-size:24px;font-weight:800;font-family:monospace;color:var(--blue);letter-spacing:3px;background:var(--blue-light);padding:10px 16px;border-radius:8px;display:inline-block">${refCode}</div>
+           <div style="font-size:12px;color:var(--muted);margin-top:8px">${ref.referral_count || 0} people referred</div>
+         </div>`
+      : '<div style="font-size:13px;color:var(--muted)">Referral code not available.</div>';
+
+    // Update my rides badge
+    const badge = document.getElementById('badge-myrides');
+    badge.textContent = myRides.length;
+    badge.style.display = myRides.length ? 'inline-block' : 'none';
+
+  } catch (e) {
+    toast('Overview error: ' + e.message, 'error');
+    document.getElementById('pass-stats').innerHTML =
+      `<div class="empty"><p>⚠️ ${e.message}</p></div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// REQUEST RIDE
+// ═══════════════════════════════════════════════════════════
+function populateLocationSelects() {
+  const pickup  = document.getElementById('sel-pickup');
+  const dropoff = document.getElementById('sel-dropoff');
+  if (!pickup || !dropoff) return;
+  const opts = KARACHI.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+  pickup.innerHTML  = '<option value="">— Select Pickup —</option>' + opts;
+  dropoff.innerHTML = '<option value="">— Select Dropoff —</option>' + opts;
+}
+
+function loadRequest() {
+  populateLocationSelects();
+  updateFareEstimate();
+}
+
+function updateFareEstimate() {
+  const pId = document.getElementById('sel-pickup')?.value;
+  const dId = document.getElementById('sel-dropoff')?.value;
+  const box = document.getElementById('fare-estimate-box');
+  const btn = document.getElementById('request-ride-btn');
+
+  if (!pId || !dId) {
+    if (box) box.style.display = 'none';
+    if (btn) btn.disabled = true;
+    return;
+  }
+  if (pId === dId) {
+    if (box) { box.style.display = 'block'; box.innerHTML = `<div class="info-box warning">Pickup and dropoff must be different locations.</div>`; }
+    if (btn) btn.disabled = true;
+    return;
+  }
+
+  const pLoc = KARACHI.find(l => l.id === pId);
+  const dLoc = KARACHI.find(l => l.id === dId);
+  if (!pLoc || !dLoc) return;
+
+  const distKm = haversineKm(pLoc.lat, pLoc.lng, dLoc.lat, dLoc.lng);
+  const fare   = estimateFare(distKm);
+
+  if (box) {
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div class="fare-estimate">
+        <div class="fare-num">PKR ${fare}</div>
+        <div class="fare-lbl">${distKm.toFixed(1)} km · Estimated base fare</div>
+      </div>
+    `;
+  }
+  if (btn) btn.disabled = false;
+}
+
+async function doRequestRide() {
+  const pId = document.getElementById('sel-pickup').value;
+  const dId = document.getElementById('sel-dropoff').value;
+  if (!pId || !dId) { toast('Please select pickup and dropoff', 'error'); return; }
+  if (pId === dId)  { toast('Pickup and dropoff must be different', 'error'); return; }
+
+  const pLoc = KARACHI.find(l => l.id === pId);
+  const dLoc = KARACHI.find(l => l.id === dId);
+
+  const btn = document.getElementById('request-ride-btn');
+  btn.disabled = true; btn.textContent = 'Requesting…';
+
+  try {
+    const data = await api('POST', '/api/rides/request', {
+      pickup_lat:  pLoc.lat,
+      pickup_lng:  pLoc.lng,
+      dropoff_lat: dLoc.lat,
+      dropoff_lng: dLoc.lng,
+    });
+    toast('Ride requested! Drivers are bidding…', 'success');
+    document.getElementById('sel-pickup').value  = '';
+    document.getElementById('sel-dropoff').value = '';
+    document.getElementById('fare-estimate-box').style.display = 'none';
+    btn.disabled = true;
+    showSection('myrides');
+  } catch (e) {
+    toast('Request failed: ' + e.message, 'error');
+    btn.disabled = false;
+  }
+  btn.textContent = '🚕 Request Ride';
+}
+
+// ═══════════════════════════════════════════════════════════
+// MY RIDES
+// ═══════════════════════════════════════════════════════════
+async function loadMyRides() {
+  setLoading('myrides-body');
+  try {
+    const data   = await api('GET', '/api/rides/mine');
+    const rides  = data.rides || [];
+
+    const badge = document.getElementById('badge-myrides');
+    badge.textContent = rides.length;
+    badge.style.display = rides.length ? 'inline-block' : 'none';
+
+    if (!rides.length) {
+      document.getElementById('myrides-body').innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">🚕</div>
+          <p>No active rides.<br><small style="font-size:12px">Request a ride from the <strong>Request Ride</strong> section.</small></p>
+        </div>`;
+      return;
+    }
+
+    // For each 'requested' ride, also fetch bids in parallel
+    const bidsMap = {};
+    await Promise.allSettled(
+      rides.filter(r => r.status === 'requested').map(async r => {
+        try {
+          const bd = await api('GET', `/api/bids/ride/${r.id}`);
+          bidsMap[r.id] = bd.bids || [];
+        } catch { bidsMap[r.id] = []; }
+      })
+    );
+
+    document.getElementById('myrides-body').innerHTML = rides.map(r => {
+      const statusBadge = r.status === 'requested'
+        ? '<span class="badge badge-blue">Awaiting Bids</span>'
+        : r.status === 'accepted'
+        ? '<span class="badge badge-yellow">Accepted</span>'
+        : '<span class="badge badge-green">In Progress</span>';
+
+      const pName = KARACHI.find(l => Math.abs(l.lat - r.pickup_lat) < 0.01 && Math.abs(l.lng - r.pickup_lng) < 0.01)?.name
+        || `${parseFloat(r.pickup_lat||0).toFixed(3)}, ${parseFloat(r.pickup_lng||0).toFixed(3)}`;
+      const dName = KARACHI.find(l => Math.abs(l.lat - r.dropoff_lat) < 0.01 && Math.abs(l.lng - r.dropoff_lng) < 0.01)?.name
+        || `${parseFloat(r.dropoff_lat||0).toFixed(3)}, ${parseFloat(r.dropoff_lng||0).toFixed(3)}`;
+
+      const bids = bidsMap[r.id] || [];
+      let bidsSection = '';
+      if (r.status === 'requested') {
+        bidsSection = bids.length
+          ? `<div style="margin-top:14px">
+               <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">
+                 ${bids.length} Bid${bids.length !== 1 ? 's' : ''} Received
+               </div>
+               ${bids.map(b => `
+                 <div class="bid-card">
+                   <div class="bid-price">PKR ${b.offered_price}</div>
+                   <div class="bid-meta">
+                     <strong>Driver ${(b.driver_id||'').slice(0,8)}…</strong>
+                     ETA: ${b.eta_minutes} min
+                     ${b.driver_rating ? ` · ⭐ ${parseFloat(b.driver_rating).toFixed(1)}` : ''}
+                   </div>
+                   <div class="bid-actions">
+                     <button class="btn btn-primary btn-sm" onclick="doAcceptBid('${b.bid_id || b.id}')">
+                       ✓ Accept
+                     </button>
+                     <button class="btn btn-yellow btn-sm" onclick="openCounterModal('${b.bid_id || b.id}', ${b.offered_price})">
+                       ↕ Counter
+                     </button>
+                   </div>
+                 </div>
+               `).join('')}
+             </div>`
+          : `<div style="margin-top:12px;padding:12px;background:var(--bg);border-radius:8px;font-size:13px;color:var(--muted);text-align:center">
+               ⏳ Waiting for driver bids… <button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="loadMyRides()">↻ Refresh</button>
+             </div>`;
+      }
+
+      if (r.status === 'accepted' || r.status === 'in_progress') {
+        bidsSection = `
+          <div style="margin-top:12px;padding:14px;background:var(--green-light);border-radius:8px;font-size:13px;border:1px solid #86efac">
+            <strong style="color:#166534">🚗 Ride ${r.status === 'accepted' ? 'Accepted' : 'In Progress'}</strong><br>
+            Driver: ${r.driver_id || r.accepted_driver_id || 'Assigned'}<br>
+            Agreed Price: <strong style="color:var(--green)">PKR ${r.agreed_price || r.estimated_fare || '—'}</strong>
+          </div>`;
+      }
+
+      return `
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-header">
+            <div>
+              <div style="font-size:11px;color:var(--muted);font-family:monospace;margin-bottom:4px">
+                ID: ${(r.id||'').slice(0,8)}…
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                ${statusBadge}
+                <span style="font-size:13px;color:var(--muted)">${fmt(r.created_at)}</span>
+              </div>
+            </div>
+            ${r.status !== 'in_progress' ? `
+            <button class="btn btn-danger btn-sm" onclick="doCancelRide('${r.id}')">✗ Cancel</button>
+            ` : ''}
+          </div>
+          <div class="card-body" style="padding:16px">
+            <div style="display:flex;gap:16px;margin-bottom:4px;font-size:13px">
+              <div>📍 <strong>From:</strong> ${pName}</div>
+              <div>🏁 <strong>To:</strong> ${dName}</div>
+            </div>
+            <div style="font-size:13px;color:var(--muted)">Est. fare: <strong style="color:var(--text)">PKR ${r.estimated_fare || '—'}</strong></div>
+            ${bidsSection}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+  } catch (e) {
+    document.getElementById('myrides-body').innerHTML =
+      `<div class="empty"><p>⚠️ ${e.message}</p></div>`;
+  }
+}
+
+async function doAcceptBid(bidId) {
+  if (!confirm('Accept this bid and confirm the ride?')) return;
+  try {
+    await api('POST', `/api/bids/${bidId}/accept`);
+    toast('Bid accepted! Your ride is confirmed.', 'success');
+    loadMyRides();
+  } catch (e) {
+    toast('Failed to accept bid: ' + e.message, 'error');
+  }
+}
+
+function openCounterModal(bidId, currentPrice) {
+  openModal(
+    '↕ Counter Offer',
+    `<div class="info-box" style="margin-bottom:16px">
+      Driver's offered price: <strong>PKR ${currentPrice}</strong><br>
+      Enter your counter price below.
+    </div>
+    <div class="form-group">
+      <label>Your Counter Price (PKR) <span style="color:var(--red)">*</span></label>
+      <input id="counter-price" type="number" min="50" max="5000" value="${currentPrice}" placeholder="Enter counter price">
+    </div>`,
+    `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+     <button class="btn btn-yellow" onclick="doCounterBid('${bidId}')">Send Counter</button>`
+  );
+}
+
+async function doCounterBid(bidId) {
+  const counterPrice = parseFloat(document.getElementById('counter-price').value);
+  if (!counterPrice || counterPrice < 50) { toast('Enter a valid counter price', 'error'); return; }
+  try {
+    await api('POST', `/api/bids/${bidId}/counter`, { counter_price: counterPrice });
+    toast('Counter offer sent to driver!', 'success');
+    closeModal();
+    loadMyRides();
+  } catch (e) {
+    toast('Counter offer failed: ' + e.message, 'error');
+  }
+}
+
+async function doCancelRide(rideId) {
+  if (!confirm('Cancel this ride?')) return;
+  try {
+    await api('DELETE', `/api/rides/${rideId}`);
+    toast('Ride cancelled.', 'info');
+    loadMyRides();
+  } catch (e) {
+    toast('Cancel failed: ' + e.message, 'error');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// HISTORY
+// ═══════════════════════════════════════════════════════════
+async function loadHistory() {
+  setLoading('history-body');
+  try {
+    const data  = await api('GET', '/api/rides/history');
+    const rides = data.rides || [];
+    if (!rides.length) {
+      document.getElementById('history-body').innerHTML =
+        '<div class="empty"><div class="empty-icon">📜</div><p>No ride history yet.</p></div>';
+      return;
+    }
+    document.getElementById('history-body').innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Ride ID</th><th>Status</th><th>From</th><th>To</th><th>Fare</th><th>Date</th></tr>
+        </thead>
+        <tbody>
+          ${rides.map(r => {
+            const badgeClass = r.status === 'completed' ? 'badge-green' : 'badge-red';
+            const pName = KARACHI.find(l => Math.abs(l.lat - r.pickup_lat) < 0.01 && Math.abs(l.lng - r.pickup_lng) < 0.01)?.name
+              || formatCoords(r.pickup_lat, r.pickup_lng);
+            const dName = KARACHI.find(l => Math.abs(l.lat - r.dropoff_lat) < 0.01 && Math.abs(l.lng - r.dropoff_lng) < 0.01)?.name
+              || formatCoords(r.dropoff_lat, r.dropoff_lng);
+            return `
+              <tr>
+                <td style="font-family:monospace;font-size:11px;color:var(--muted)">${(r.id||'').slice(0,8)}…</td>
+                <td><span class="badge ${badgeClass}">${r.status}</span></td>
+                <td style="font-size:12px">${pName}</td>
+                <td style="font-size:12px">${dName}</td>
+                <td style="font-weight:600">PKR ${r.accepted_price || r.agreed_price || r.final_price || r.estimated_fare || '—'}</td>
+                <td style="font-size:12px;color:var(--muted)">${fmtDate(r.created_at)}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    document.getElementById('history-body').innerHTML =
+      `<div class="empty"><p>⚠️ ${e.message}</p></div>`;
+  }
+}
+
+function formatCoords(lat, lng) {
+  if (lat == null || lng == null) return '—';
+  return `${parseFloat(lat).toFixed(4)}, ${parseFloat(lng).toFixed(4)}`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// RATINGS
+// ═══════════════════════════════════════════════════════════
+async function loadRatings() {
+  setLoading('ratings-body');
+  try {
+    const data  = await api('GET', '/api/ratings/pending');
+    const rides = data.pending || data.rides || [];
+
+    const badge = document.getElementById('badge-ratings');
+    badge.textContent = rides.length;
+    badge.style.display = rides.length ? 'inline-block' : 'none';
+
+    if (!rides.length) {
+      document.getElementById('ratings-body').innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">⭐</div>
+          <p>No pending ratings. Complete a ride to rate your driver!</p>
+        </div>`;
+      return;
+    }
+
+    document.getElementById('ratings-body').innerHTML = `
+      <div class="card">
+        <div class="card-header"><h3>⭐ Rate Your Drivers</h3></div>
+        <div class="card-body">
+          <table>
+            <thead>
+              <tr><th>Ride</th><th>Driver</th><th>Date</th><th>Fare</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              ${rides.map(r => `
+                <tr>
+                  <td style="font-family:monospace;font-size:11px;color:var(--muted)">${(r.id || r.ride_id || '').slice(0,8)}…</td>
+                  <td style="font-size:12px">${r.driver_id || r.ratee_id || '—'}</td>
+                  <td style="font-size:12px;color:var(--muted)">${fmtDate(r.completed_at || r.created_at)}</td>
+                  <td style="font-weight:600">PKR ${r.agreed_price || r.accepted_price || r.final_price || '—'}</td>
+                  <td>
+                    <button class="btn btn-yellow btn-sm"
+                      onclick="openRatingModal(${JSON.stringify(r).replace(/"/g,'&quot;')})">
+                      ⭐ Rate
+                    </button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    document.getElementById('ratings-body').innerHTML =
+      `<div class="empty"><p>⚠️ ${e.message}</p></div>`;
+  }
+}
+
+function openRatingModal(ride) {
+  selectedStars = 0;
+  const rideId  = ride.id || ride.ride_id;
+  const rateeId = ride.driver_id || ride.ratee_id;
+
+  openModal(
+    '⭐ Rate Driver',
+    `<div style="text-align:center;margin-bottom:16px">
+       <div style="font-size:13px;color:var(--muted);margin-bottom:8px">How was your ride?</div>
+       <div class="stars-row" id="stars-row" style="justify-content:center">
+         ${[1,2,3,4,5].map(i => `<button class="star-btn" id="star-${i}" onclick="selectStar(${i})">⭐</button>`).join('')}
+       </div>
+       <div style="font-size:12px;color:var(--muted);margin-top:8px" id="star-label">Tap a star to rate</div>
+     </div>
+     <div class="form-group">
+       <label>Comment (optional)</label>
+       <textarea id="rating-comment" rows="3" placeholder="Share your experience…" style="width:100%;padding:10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;resize:vertical"></textarea>
+     </div>`,
+    `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+     <button class="btn btn-yellow" onclick="doSubmitRating('${rideId}', '${rateeId}')">Submit Rating</button>`
+  );
+}
+
+function selectStar(n) {
+  selectedStars = n;
+  const labels = ['', 'Poor', 'Fair', 'Good', 'Great', 'Excellent!'];
+  document.getElementById('star-label').textContent = labels[n] || '';
+  for (let i = 1; i <= 5; i++) {
+    const btn = document.getElementById(`star-${i}`);
+    if (btn) btn.classList.toggle('active', i <= n);
+  }
+}
+
+async function doSubmitRating(rideId, rateeId) {
+  if (!selectedStars) { toast('Please select a star rating', 'error'); return; }
+  const comment = document.getElementById('rating-comment')?.value.trim() || '';
+  try {
+    await api('POST', '/api/ratings/submit', {
+      rideId, rateeId, stars: selectedStars, comment: comment || undefined
+    });
+    toast('Rating submitted!', 'success');
+    closeModal();
+    loadRatings();
+  } catch (e) {
+    toast('Rating failed: ' + e.message, 'error');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// REFERRAL
+// ═══════════════════════════════════════════════════════════
+async function loadReferral() {
+  setLoading('referral-body');
+  try {
+    const data = await api('GET', '/api/referrals/my-code');
+    const code = data.referral_code || data.code;
+    const count = data.referral_count || data.total_referrals || 0;
+
+    if (!code) {
+      document.getElementById('referral-body').innerHTML =
+        '<div class="empty"><div class="empty-icon">🎁</div><p>No referral code found.</p></div>';
+      return;
+    }
+
+    const shareMsg = `Join Zamzo — Pakistan's zero-commission ride-hailing app! Use my referral code ${code} to get a bonus on your first ride. Download at zamzo.pk`;
+
+    document.getElementById('referral-body').innerHTML = `
+      <div class="stats-grid" style="margin-bottom:24px">
+        <div class="stat-card">
+          <div class="stat-icon icon-blue">🎁</div>
+          <div class="stat-num">${count}</div>
+          <div class="stat-label">People Referred</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon icon-yellow">⭐</div>
+          <div class="stat-num">PKR 100</div>
+          <div class="stat-label">Your Reward / Referral</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon icon-green">🎉</div>
+          <div class="stat-num">PKR 50</div>
+          <div class="stat-label">Reward for Referred</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3>🎁 Your Referral Code</h3></div>
+        <div class="card-body" style="padding:28px">
+          <div class="referral-box">
+            <div style="font-size:13px;color:var(--blue);margin-bottom:4px">Share this code with friends</div>
+            <div class="referral-code">${code}</div>
+            <div style="display:flex;gap:10px;justify-content:center;margin-top:16px">
+              <button class="btn btn-primary" onclick="copyCode('${code}')">📋 Copy Code</button>
+              <button class="btn btn-ghost" onclick="shareCode('${code}')">📤 Share</button>
+            </div>
+          </div>
+
+          <div style="margin-top:24px;padding:16px;background:var(--bg);border-radius:10px;font-size:13px;line-height:1.8">
+            <strong>How it works:</strong><br>
+            1. Share your referral code with friends<br>
+            2. They sign up on Zamzo and use your code<br>
+            3. You earn PKR 100 · They get PKR 50 credit<br>
+            4. Earn unlimited referrals — no cap!
+          </div>
+
+          <div style="margin-top:16px">
+            <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Share Message</div>
+            <div id="share-msg" style="background:var(--bg);border-radius:8px;padding:12px;font-size:13px;color:var(--text);line-height:1.6;border:1px solid var(--border)">${shareMsg}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    document.getElementById('referral-body').innerHTML =
+      `<div class="empty"><p>⚠️ ${e.message}</p></div>`;
+  }
+}
+
+function copyCode(code) {
+  navigator.clipboard.writeText(code).then(() => {
+    toast('Referral code copied!', 'success');
+  }).catch(() => {
+    toast('Code: ' + code, 'info');
+  });
+}
+
+function shareCode(code) {
+  const msg = `Join Zamzo — Pakistan's zero-commission ride-hailing app! Use my referral code ${code} to get a bonus on your first ride.`;
+  if (navigator.share) {
+    navigator.share({ title: 'Zamzo Referral', text: msg }).catch(() => {});
+  } else {
+    navigator.clipboard.writeText(msg).then(() => toast('Share message copied!', 'success')).catch(() => toast(msg, 'info'));
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// SOS
+// ═══════════════════════════════════════════════════════════
+function doSOS() {
+  openModal(
+    '🆘 Emergency SOS',
+    `<div class="info-box danger" style="margin-bottom:16px">
+      <strong>This will send an emergency alert to Zamzo admin with your GPS location.</strong><br>
+      Only use in genuine emergencies.
+    </div>
+    <div class="form-group">
+      <label>Emergency Message (optional)</label>
+      <textarea id="sos-message" rows="3" placeholder="Describe the emergency…" style="width:100%;padding:10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;resize:vertical"></textarea>
+    </div>`,
+    `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+     <button class="btn btn-danger pulse" onclick="doConfirmSOS()">🆘 Send SOS</button>`
+  );
+}
+
+async function doConfirmSOS() {
+  const message = document.getElementById('sos-message')?.value.trim() || '';
+  const sendSOS = async (lat, lng) => {
+    try {
+      await api('POST', '/api/safety/sos', { lat, lng, message });
+      toast('SOS sent! Admin has been notified.', 'success');
+      closeModal();
+    } catch (e) {
+      toast('SOS failed: ' + e.message, 'error');
+    }
+  };
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      pos => sendSOS(pos.coords.latitude, pos.coords.longitude),
+      ()  => sendSOS(0, 0)
+    );
+  } else {
+    await sendSOS(0, 0);
+  }
+}
+</script>
+</body>
+</html>

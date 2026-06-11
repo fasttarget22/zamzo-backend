@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zamzo Driver Portal</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green:       #16a34a;
+  --green-hover: #15803d;
+  --green-light: #dcfce7;
+  --yellow:      #f59e0b;
+  --yellow-light:#fef3c7;
+  --red:         #ef4444;
+  --red-light:   #fee2e2;
+  --blue:        #3b82f6;
+  --blue-light:  #dbeafe;
+  --sidebar-bg:  #0f172a;
+  --sidebar-hover:#1e293b;
+  --bg:          #f1f5f9;
+  --white:       #ffffff;
+  --border:      #e2e8f0;
+  --text:        #0f172a;
+  --muted:       #64748b;
+  --radius:      10px;
+  --shadow:      0 1px 3px rgba(0,0,0,.08);
+  --shadow-md:   0 4px 12px rgba(0,0,0,.10);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+
+/* ── Toast ─────────────────────────────────────── */
+#toast {
+  position: fixed; top: 20px; right: 20px; z-index: 9999;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.toast-item {
+  padding: 12px 18px; border-radius: 8px; color: #fff;
+  font-weight: 500; font-size: 13px; box-shadow: var(--shadow-md);
+  animation: slide-in .2s ease; max-width: 320px;
+}
+.toast-item.success { background: var(--green); }
+.toast-item.error   { background: var(--red); }
+.toast-item.info    { background: var(--blue); }
+@keyframes slide-in { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:translateX(0); } }
+
+/* ── Modal ─────────────────────────────────────── */
+#modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45);
+  z-index: 1000; align-items: center; justify-content: center;
+}
+#modal-overlay.open { display: flex; }
+.modal {
+  background: var(--white); border-radius: 14px; padding: 28px;
+  width: 100%; max-width: 480px; box-shadow: 0 20px 40px rgba(0,0,0,.15);
+  max-height: 90vh; overflow-y: auto;
+}
+.modal h3 { font-size: 17px; font-weight: 700; margin-bottom: 20px; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+
+/* ── Forms ─────────────────────────────────────── */
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .4px; }
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%; padding: 10px 13px; border: 1.5px solid var(--border);
+  border-radius: 8px; font-size: 14px; font-family: inherit;
+  transition: border-color .15s;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none; border-color: var(--green);
+}
+
+/* ── Buttons ────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 16px; border-radius: 8px; font-size: 13px;
+  font-weight: 600; font-family: inherit; cursor: pointer;
+  border: none; transition: all .15s; white-space: nowrap;
+}
+.btn-primary  { background: var(--green); color: #fff; }
+.btn-primary:hover  { background: var(--green-hover); }
+.btn-danger   { background: var(--red); color: #fff; }
+.btn-danger:hover   { background: #dc2626; }
+.btn-ghost    { background: transparent; color: var(--muted); border: 1.5px solid var(--border); }
+.btn-ghost:hover    { background: var(--bg); }
+.btn-yellow   { background: var(--yellow); color: #fff; }
+.btn-yellow:hover   { background: #d97706; }
+.btn-sm { padding: 6px 11px; font-size: 12px; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ── Login Screen ───────────────────────────────── */
+#login-screen {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a2e 100%);
+}
+.login-card {
+  background: var(--white); border-radius: 16px; padding: 40px;
+  width: 100%; max-width: 400px; box-shadow: 0 24px 48px rgba(0,0,0,.2);
+}
+.login-logo { display: flex; align-items: center; gap: 14px; margin-bottom: 32px; }
+.login-logo img {
+  width: 64px; height: 64px; object-fit: contain; border-radius: 12px;
+  background: #fff; padding: 4px;
+}
+.login-logo span { font-size: 26px; font-weight: 800; color: var(--text); letter-spacing: -.5px; }
+.login-logo small { font-size: 12px; color: var(--muted); display: block; font-weight: 400; margin-top: -2px; }
+.login-title { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+.login-sub   { color: var(--muted); font-size: 13px; margin-bottom: 28px; line-height: 1.5; }
+
+/* ── App Layout ─────────────────────────────────── */
+#app { display: none; }
+#app.open { display: flex; min-height: 100vh; }
+
+/* ── Sidebar ────────────────────────────────────── */
+#sidebar {
+  width: 230px; min-height: 100vh; background: var(--sidebar-bg);
+  display: flex; flex-direction: column; position: fixed; left: 0; top: 0; bottom: 0;
+  z-index: 100; transition: transform .25s;
+}
+.sidebar-logo {
+  padding: 16px 16px 14px; display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+}
+.sidebar-logo img {
+  width: 42px; height: 42px; object-fit: contain; border-radius: 9px;
+  background: rgba(255,255,255,.08); padding: 4px; flex-shrink: 0;
+}
+.sidebar-logo span { font-size: 17px; font-weight: 800; color: #fff; letter-spacing: -.3px; }
+.sidebar-logo small { font-size: 10px; color: #64748b; display: block; font-weight: 400; }
+.sidebar-nav { flex: 1; padding: 12px 10px; overflow-y: auto; }
+.nav-item {
+  display: flex; align-items: center; gap: 11px; padding: 10px 12px;
+  border-radius: 8px; cursor: pointer; color: #94a3b8;
+  font-size: 13.5px; font-weight: 500; margin-bottom: 2px;
+  transition: all .15s; user-select: none;
+}
+.nav-item:hover   { background: var(--sidebar-hover); color: #e2e8f0; }
+.nav-item.active  { background: var(--green); color: #fff; }
+.nav-item .icon   { font-size: 16px; width: 20px; text-align: center; flex-shrink: 0; }
+.nav-badge {
+  margin-left: auto; background: var(--red); color: #fff;
+  font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px;
+}
+.nav-item.active .nav-badge { background: rgba(255,255,255,.3); }
+.sidebar-footer {
+  padding: 14px; border-top: 1px solid rgba(255,255,255,.07);
+}
+.admin-badge {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px; border-radius: 8px; background: var(--sidebar-hover);
+}
+.admin-avatar {
+  width: 32px; height: 32px; background: var(--green); border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: #fff; font-weight: 700; flex-shrink: 0;
+}
+.admin-info span { display: block; font-size: 12px; color: #e2e8f0; font-weight: 600; }
+.admin-info small { font-size: 11px; color: #64748b; }
+.logout-btn {
+  margin-left: auto; background: none; border: none; color: #64748b;
+  cursor: pointer; font-size: 16px; padding: 4px;
+}
+.logout-btn:hover { color: var(--red); }
+
+/* ── Main ───────────────────────────────────────── */
+#main { margin-left: 230px; flex: 1; display: flex; flex-direction: column; }
+.page-header {
+  background: var(--white); padding: 18px 28px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 50;
+}
+.page-header h2 { font-size: 17px; font-weight: 700; }
+.page-header .subtitle { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.content { padding: 24px 28px; flex: 1; }
+.section { display: none; }
+.section.active { display: block; }
+
+/* ── Cards ──────────────────────────────────────── */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat-card {
+  background: var(--white); border-radius: var(--radius); padding: 20px;
+  box-shadow: var(--shadow); border: 1px solid var(--border);
+}
+.stat-card .stat-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; margin-bottom: 12px;
+}
+.stat-card .stat-num  { font-size: 26px; font-weight: 800; line-height: 1; }
+.stat-card .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; font-weight: 500; }
+.icon-green  { background: var(--green-light); }
+.icon-yellow { background: var(--yellow-light); }
+.icon-red    { background: var(--red-light); }
+.icon-blue   { background: var(--blue-light); }
+
+/* ── Tables ─────────────────────────────────────── */
+.card {
+  background: var(--white); border-radius: var(--radius);
+  box-shadow: var(--shadow); border: 1px solid var(--border); overflow: hidden;
+  margin-bottom: 20px;
+}
+.card-header {
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.card-header h3 { font-size: 15px; font-weight: 700; }
+.card-body { padding: 0; }
+table { width: 100%; border-collapse: collapse; }
+th {
+  padding: 11px 16px; text-align: left; font-size: 11px;
+  font-weight: 700; color: var(--muted); text-transform: uppercase;
+  letter-spacing: .5px; background: #f8fafc; border-bottom: 1px solid var(--border);
+}
+td {
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  font-size: 13px; vertical-align: middle;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #fafafa; }
+.table-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ── Badges ─────────────────────────────────────── */
+.badge {
+  display: inline-block; padding: 3px 9px; border-radius: 20px;
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px;
+}
+.badge-green  { background: var(--green-light); color: #166534; }
+.badge-yellow { background: var(--yellow-light); color: #92400e; }
+.badge-red    { background: var(--red-light); color: #991b1b; }
+.badge-blue   { background: var(--blue-light); color: #1e40af; }
+.badge-gray   { background: #f1f5f9; color: var(--muted); }
+
+/* ── Empty state ────────────────────────────────── */
+.empty {
+  text-align: center; padding: 48px 20px; color: var(--muted);
+}
+.empty .empty-icon { font-size: 40px; margin-bottom: 12px; }
+.empty p { font-size: 14px; }
+
+/* ── Loading ────────────────────────────────────── */
+.loading {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 40px; color: var(--muted); font-size: 14px;
+}
+.spinner {
+  width: 20px; height: 20px; border: 2px solid var(--border);
+  border-top-color: var(--green); border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Tabs ───────────────────────────────────────── */
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; background: var(--white); padding: 4px; border-radius: 9px; border: 1px solid var(--border); width: fit-content; }
+.tab { padding: 8px 16px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--muted); transition: all .15s; }
+.tab.active { background: var(--green); color: #fff; }
+
+/* ── Docs grid ──────────────────────────────────── */
+.docs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.doc-card { background: var(--white); border-radius: 12px; padding: 16px; border: 2px solid var(--border); text-align: center; transition: all .2s; }
+.doc-card.uploaded { border-color: var(--green); }
+.doc-card.uploading { border-color: var(--blue); opacity: .7; }
+.doc-card.error { border-color: var(--red); }
+.doc-upload-area { width: 100%; height: 90px; border: 2px dashed var(--border); border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all .15s; overflow: hidden; margin: 10px 0; position: relative; }
+.doc-upload-area:hover { border-color: var(--green); background: var(--green-light); }
+.doc-preview { width: 100%; height: 100%; object-fit: cover; }
+.doc-label { font-size: 12px; font-weight: 700; }
+.doc-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* ── SOS btn ────────────────────────────────────── */
+.sos-btn { margin: 12px 14px; padding: 11px; background: var(--red); color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; text-align: center; transition: background .15s; letter-spacing: .3px; width: calc(100% - 28px); }
+.sos-btn:hover { background: #dc2626; }
+
+/* ── Stars ──────────────────────────────────────── */
+.stars-row { display: flex; gap: 4px; }
+.star-btn { background: none; border: none; font-size: 28px; cursor: pointer; opacity: .3; transition: opacity .1s; }
+.star-btn.active { opacity: 1; }
+
+/* ── Pulse animation ────────────────────────────── */
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.4); }
+  50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
+}
+.pulse { animation: pulse 1.5s infinite; }
+
+/* ── Info box ───────────────────────────────────── */
+.info-box { background: var(--blue-light); border: 1px solid #93c5fd; border-radius: 10px; padding: 14px 18px; font-size: 13px; color: #1e40af; margin-bottom: 16px; line-height: 1.6; }
+.info-box.warning { background: var(--yellow-light); border-color: #fde68a; color: #92400e; }
+.info-box.success { background: var(--green-light); border-color: #86efac; color: #166534; }
+.info-box.danger  { background: var(--red-light); border-color: #fca5a5; color: #991b1b; }
+
+/* ── Mobile ─────────────────────────────────────── */
+@media (max-width: 768px) {
+  #sidebar { transform: translateX(-100%); z-index: 200; }
+  #sidebar.open { transform: translateX(0); }
+  #main { margin-left: 0 !important; }
+  .burger { display: flex !important; }
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .content { padding: 16px; }
+  .page-header { padding: 14px 16px; }
+}
+.burger { display: none; align-items: center; justify-content: center; width: 36px; height: 36px; border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 18px; background: var(--white); }
+.overlay-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 150; }
+.overlay-backdrop.open { display: block; }
+</style>
+</head>
+<body>
+
+<!-- Toast container -->
+<div id="toast"></div>
+
+<!-- Modal overlay -->
+<div id="modal-overlay">
+  <div class="modal" id="modal-box">
+    <h3 id="modal-title">Modal</h3>
+    <div id="modal-body"></div>
+    <div class="modal-actions" id="modal-actions"></div>
+  </div>
+</div>
+
+<!-- Mobile sidebar backdrop -->
+<div class="overlay-backdrop" id="sidebar-backdrop" onclick="closeSidebar()"></div>
+
+<!-- ═══════════════════════════════════════════════ LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <img src="logo.png" alt="Zamzo" onerror="this.style.display='none'">
+      <div>
+        <span>Zamzo</span>
+        <small>Driver Portal</small>
+      </div>
+    </div>
+    <h2 class="login-title">Driver Sign In</h2>
+    <p class="login-sub">Enter your registered phone number and the shared driver password to access your dashboard.</p>
+    <div class="form-group">
+      <label>Phone Number</label>
+      <input id="inp-phone" type="tel" placeholder="03001234567"
+             onkeydown="if(event.key==='Enter')document.getElementById('inp-password').focus()" />
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input id="inp-password" type="password" placeholder="••••••••"
+             onkeydown="if(event.key==='Enter')doLogin()" />
+    </div>
+    <button class="btn btn-primary" id="login-btn" style="width:100%;margin-top:4px" onclick="doLogin()">Sign In →</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ DASHBOARD APP -->
+<div id="app">
+
+  <!-- Sidebar -->
+  <nav id="sidebar">
+    <div class="sidebar-logo">
+      <img src="logo.png" alt="Zamzo" onerror="this.style.display='none'">
+      <div>
+        <span>Zamzo</span>
+        <small>Driver Portal</small>
+      </div>
+    </div>
+
+    <div class="sidebar-nav">
+      <div class="nav-item active" onclick="showSection('overview')" id="nav-overview">
+        <span class="icon">📊</span> Overview
+      </div>
+      <div class="nav-item" onclick="showSection('docs')" id="nav-docs">
+        <span class="icon">📋</span> My Documents
+      </div>
+      <div class="nav-item" onclick="showSection('available')" id="nav-available">
+        <span class="icon">🚗</span> Available Rides
+        <span class="nav-badge" id="badge-available" style="display:none">0</span>
+      </div>
+      <div class="nav-item" onclick="showSection('mybids')" id="nav-mybids">
+        <span class="icon">💰</span> My Bids
+      </div>
+      <div class="nav-item" onclick="showSection('active')" id="nav-active">
+        <span class="icon">🛣️</span> Active Rides
+      </div>
+      <div class="nav-item" onclick="showSection('history')" id="nav-history">
+        <span class="icon">📜</span> History
+      </div>
+      <div class="nav-item" onclick="showSection('earnings')" id="nav-earnings">
+        <span class="icon">💳</span> Earnings
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="sos-btn pulse" onclick="doSOS()">🆘 SOS Emergency</button>
+      <div class="admin-badge" style="margin-top:10px">
+        <div class="admin-avatar" id="driver-avatar">D</div>
+        <div class="admin-info">
+          <span id="driver-phone-display">Driver</span>
+          <small>Driver Account</small>
+        </div>
+        <button class="logout-btn" onclick="doLogout()" title="Logout">⏻</button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main content -->
+  <div id="main">
+    <div class="page-header">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="burger" onclick="openSidebar()">☰</button>
+        <div>
+          <h2 id="page-title">Overview</h2>
+          <div class="subtitle" id="page-subtitle">Zamzo Pakistan · Zero Commission</div>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="reloadSection()">↻ Refresh</button>
+    </div>
+
+    <div class="content">
+
+      <!-- ── OVERVIEW ── -->
+      <div class="section active" id="section-overview">
+        <div class="stats-grid" id="driver-stats">
+          <div class="loading"><div class="spinner"></div> Loading…</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+          <div class="card">
+            <div class="card-header"><h3>💳 Subscription</h3></div>
+            <div id="sub-summary" class="card-body" style="padding:20px">
+              <div class="loading"><div class="spinner"></div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>📋 Verification</h3></div>
+            <div id="verif-summary" class="card-body" style="padding:20px">
+              <div class="loading"><div class="spinner"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── MY DOCUMENTS ── -->
+      <div class="section" id="section-docs">
+        <div id="verif-status-banner"></div>
+
+        <div id="docs-form-wrapper">
+          <div class="card" style="margin-bottom:20px">
+            <div class="card-header"><h3>📷 Upload Documents</h3></div>
+            <div class="card-body" style="padding:20px">
+              <div class="docs-grid" id="docs-grid">
+                <!-- injected by JS -->
+              </div>
+
+              <div style="border-top:1px solid var(--border);padding-top:20px;margin-top:4px">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+                  <div class="form-group">
+                    <label>CNIC Number <span style="color:var(--red)">*</span></label>
+                    <input id="inp-cnic" type="text" placeholder="12345-1234567-1" maxlength="15" />
+                  </div>
+                  <div class="form-group">
+                    <label>Car Registration <span style="color:var(--red)">*</span></label>
+                    <input id="inp-car-reg" type="text" placeholder="KHI-1234" />
+                  </div>
+                  <div class="form-group">
+                    <label>Car Model</label>
+                    <input id="inp-car-model" type="text" placeholder="Toyota Corolla 2020" />
+                  </div>
+                  <div class="form-group">
+                    <label>Car Color</label>
+                    <input id="inp-car-color" type="text" placeholder="White" />
+                  </div>
+                </div>
+                <button class="btn btn-primary" id="submit-docs-btn" style="margin-top:8px" onclick="submitDocs()" disabled>
+                  Submit for Verification
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── AVAILABLE RIDES ── -->
+      <div class="section" id="section-available">
+        <div class="card">
+          <div class="card-header">
+            <h3>🚗 Available Rides</h3>
+            <button class="btn btn-ghost btn-sm" onclick="loadAvailable()">↻ Refresh</button>
+          </div>
+          <div class="card-body" id="available-body">
+            <div class="loading"><div class="spinner"></div> Loading…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── MY BIDS ── -->
+      <div class="section" id="section-mybids">
+        <div class="card">
+          <div class="card-header">
+            <h3>💰 My Bids</h3>
+            <button class="btn btn-ghost btn-sm" onclick="loadMyBids()">↻ Refresh</button>
+          </div>
+          <div class="card-body" id="mybids-body">
+            <div class="loading"><div class="spinner"></div> Loading…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ACTIVE RIDES ── -->
+      <div class="section" id="section-active">
+        <div class="card">
+          <div class="card-header">
+            <h3>🛣️ Active Rides</h3>
+            <button class="btn btn-ghost btn-sm" onclick="loadActive()">↻ Refresh</button>
+          </div>
+          <div class="card-body" id="active-body">
+            <div class="loading"><div class="spinner"></div> Loading…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── HISTORY ── -->
+      <div class="section" id="section-history">
+        <div class="card">
+          <div class="card-header"><h3>📜 Ride History</h3></div>
+          <div class="card-body" id="history-body">
+            <div class="loading"><div class="spinner"></div> Loading…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── EARNINGS ── -->
+      <div class="section" id="section-earnings">
+        <div id="earnings-body">
+          <div class="loading"><div class="spinner"></div> Loading…</div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- Hidden file inputs -->
+<input type="file" id="file-cnic_image_front" accept="image/*" style="display:none" onchange="handleFileSelect('cnic_image_front', this)">
+<input type="file" id="file-cnic_image_back" accept="image/*" style="display:none" onchange="handleFileSelect('cnic_image_back', this)">
+<input type="file" id="file-driving_license" accept="image/*" style="display:none" onchange="handleFileSelect('driving_license', this)">
+<input type="file" id="file-car_photo" accept="image/*" style="display:none" onchange="handleFileSelect('car_photo', this)">
+<input type="file" id="file-driver_photo" accept="image/*" style="display:none" onchange="handleFileSelect('driver_photo', this)">
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════════
+const API = 'https://zamzo-backend.onrender.com';
+let token = localStorage.getItem('zamzo_driver_token') || '';
+let currentUser = null;
+let currentSection = 'overview';
+
+const docUrls = {
+  cnic_image_front: null,
+  cnic_image_back:  null,
+  driving_license:  null,
+  car_photo:        null,
+  driver_photo:     null,
+};
+
+const DOC_DEFS = [
+  { key: 'cnic_image_front', label: 'CNIC Front',       required: true,  hint: 'Required' },
+  { key: 'cnic_image_back',  label: 'CNIC Back',        required: false, hint: 'Optional' },
+  { key: 'driving_license',  label: 'Driving License',  required: true,  hint: 'Required' },
+  { key: 'car_photo',        label: 'Car Photo',        required: false, hint: 'Optional' },
+  { key: 'driver_photo',     label: 'Profile Photo',    required: false, hint: 'Optional' },
+];
+
+// ─── Utility ────────────────────────────────────────────────
+function hdrs(extra = {}) {
+  return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`, ...extra };
+}
+async function api(method, path, body = null) {
+  const opts = { method, headers: hdrs() };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(`${API}${path}`, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || data.error || `HTTP ${res.status}`);
+  return data;
+}
+function fmt(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' });
+}
+function fmtDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('en-PK', { dateStyle: 'medium' });
+}
+function decodeJWT(t) {
+  try { return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }
+  catch { return null; }
+}
+function setLoading(elId, msg = 'Loading…') {
+  const el = document.getElementById(elId);
+  if (el) el.innerHTML = `<div class="loading"><div class="spinner"></div> ${msg}</div>`;
+}
+
+// ─── Toast ──────────────────────────────────────────────────
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `toast-item ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ─── Modal ──────────────────────────────────────────────────
+function openModal(title, bodyHTML, actions) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = bodyHTML;
+  document.getElementById('modal-actions').innerHTML = actions;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+});
+
+// ─── Sidebar mobile ─────────────────────────────────────────
+function openSidebar() {
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('sidebar-backdrop').classList.add('open');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-backdrop').classList.remove('open');
+}
+
+// ═══════════════════════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════════════════════
+async function doLogin() {
+  const phone    = document.getElementById('inp-phone').value.trim();
+  const password = document.getElementById('inp-password').value;
+  if (!phone || !password) { toast('Phone and password are required', 'error'); return; }
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try {
+    const res = await fetch(`${API}/api/auth/test-driver-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, password })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.token) throw new Error(data.message || 'Login failed');
+    token = data.token;
+    localStorage.setItem('zamzo_driver_token', token);
+    startDashboard(decodeJWT(token));
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Sign In →';
+  }
+}
+
+function doLogout() {
+  localStorage.removeItem('zamzo_driver_token');
+  token = ''; currentUser = null;
+  document.getElementById('app').classList.remove('open');
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('inp-phone').value = '';
+  document.getElementById('inp-password').value = '';
+}
+
+// ═══════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════
+function startDashboard(payload) {
+  currentUser = payload;
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').classList.add('open');
+  const phone = payload.phoneNumber || payload.userId || 'Driver';
+  document.getElementById('driver-phone-display').textContent = phone;
+  document.getElementById('driver-avatar').textContent = phone.slice(-2);
+  buildDocsGrid();
+  loadSection('overview');
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (token) {
+    const p = decodeJWT(token);
+    if (p && p.userType === 'driver' && p.exp * 1000 > Date.now()) {
+      startDashboard(p); return;
+    }
+    localStorage.removeItem('zamzo_driver_token'); token = '';
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════════
+const SECTION_META = {
+  overview:  { title: 'Overview',        subtitle: 'Your driver dashboard summary' },
+  docs:      { title: 'My Documents',    subtitle: 'Upload & manage verification documents' },
+  available: { title: 'Available Rides', subtitle: 'Open rides you can bid on' },
+  mybids:    { title: 'My Bids',         subtitle: 'Your active and accepted bids' },
+  active:    { title: 'Active Rides',    subtitle: 'Rides currently in progress' },
+  history:   { title: 'History',         subtitle: 'Completed and cancelled rides' },
+  earnings:  { title: 'Earnings',        subtitle: 'Subscription & payment status' },
+};
+
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const sec = document.getElementById(`section-${name}`);
+  const nav = document.getElementById(`nav-${name}`);
+  if (sec) sec.classList.add('active');
+  if (nav) nav.classList.add('active');
+  const meta = SECTION_META[name] || {};
+  document.getElementById('page-title').textContent = meta.title || name;
+  document.getElementById('page-subtitle').textContent = meta.subtitle || '';
+  currentSection = name;
+  loadSection(name);
+  closeSidebar();
+}
+
+function reloadSection() { loadSection(currentSection); }
+
+function loadSection(name) {
+  const loaders = {
+    overview:  loadOverview,
+    docs:      loadDocs,
+    available: loadAvailable,
+    mybids:    loadMyBids,
+    active:    loadActive,
+    history:   loadHistory,
+    earnings:  loadEarnings,
+  };
+  if (loaders[name]) loaders[name]();
+}
+
+// ═══════════════════════════════════════════════════════════
+// OVERVIEW
+// ═══════════════════════════════════════════════════════════
+async function loadOverview() {
+  setLoading('driver-stats');
+  setLoading('sub-summary');
+  setLoading('verif-summary');
+  try {
+    const [payRes, verifRes, activeRes] = await Promise.allSettled([
+      api('GET', '/api/payments/status'),
+      api('GET', '/api/verification/status'),
+      api('GET', '/api/rides/active'),
+    ]);
+
+    const pay   = payRes.status === 'fulfilled'   ? payRes.value   : {};
+    const verif = verifRes.status === 'fulfilled' ? verifRes.value : {};
+    const active = activeRes.status === 'fulfilled' ? activeRes.value : {};
+
+    const ps = pay.payment_status || pay.status || {};
+    const vs = verif.verification || verif.status || {};
+    const activeRides = (active.rides || []).length;
+
+    document.getElementById('driver-stats').innerHTML = `
+      <div class="stat-card">
+        <div class="stat-icon icon-green">🛣️</div>
+        <div class="stat-num">${activeRides}</div>
+        <div class="stat-label">Active Rides</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon icon-blue">📋</div>
+        <div class="stat-num">${vs.is_verified ? '✓' : '⏳'}</div>
+        <div class="stat-label">Verification</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon icon-yellow">💳</div>
+        <div class="stat-num">${ps.payment_status || ps.status || 'N/A'}</div>
+        <div class="stat-label">Payment Status</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon icon-green">⏱️</div>
+        <div class="stat-num">${ps.days_remaining ?? '—'}</div>
+        <div class="stat-label">Days Remaining</div>
+      </div>
+    `;
+
+    // Subscription summary
+    const statusColor = ps.payment_status === 'active' ? 'badge-green'
+      : ps.payment_status === 'trial' ? 'badge-blue'
+      : ps.payment_status === 'overdue' ? 'badge-red'
+      : 'badge-gray';
+    document.getElementById('sub-summary').innerHTML = `
+      <div style="margin-bottom:12px"><span class="badge ${statusColor}">${ps.payment_status || 'Unknown'}</span></div>
+      ${ps.trial_ends_at ? `<div style="font-size:13px;margin-bottom:6px"><strong>Trial ends:</strong> ${fmtDate(ps.trial_ends_at)}</div>` : ''}
+      ${ps.next_payment_due ? `<div style="font-size:13px;margin-bottom:6px"><strong>Next due:</strong> ${fmtDate(ps.next_payment_due)}</div>` : ''}
+      <div style="font-size:13px;color:var(--muted)">Monthly fee: <strong style="color:var(--text)">PKR 1,500</strong></div>
+      <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5">Payments are collected manually by admin. Contact admin to record your payment.</div>
+    `;
+
+    // Verification summary
+    const vStatus = vs.is_verified ? 'Approved' : vs.rejection_reason ? 'Rejected' : vs.cnic_number ? 'Pending Review' : 'Not Submitted';
+    const vBadge = vs.is_verified ? 'badge-green' : vs.rejection_reason ? 'badge-red' : vs.cnic_number ? 'badge-yellow' : 'badge-gray';
+    document.getElementById('verif-summary').innerHTML = `
+      <div style="margin-bottom:12px"><span class="badge ${vBadge}">${vStatus}</span></div>
+      ${vs.cnic_number ? `<div style="font-size:13px;margin-bottom:6px"><strong>CNIC:</strong> ${vs.cnic_number}</div>` : ''}
+      ${vs.car_model ? `<div style="font-size:13px;margin-bottom:6px"><strong>Car:</strong> ${vs.car_model} ${vs.car_color || ''}</div>` : ''}
+      ${vs.rejection_reason ? `<div style="font-size:12px;color:var(--red);margin-top:8px"><strong>Reason:</strong> ${vs.rejection_reason}</div>` : ''}
+      ${!vs.cnic_number ? `<button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="showSection('docs')">Upload Documents</button>` : ''}
+    `;
+
+    // Update available rides badge in background
+    try {
+      const avail = await api('GET', '/api/rides/available');
+      const count = (avail.rides || []).length;
+      const badge = document.getElementById('badge-available');
+      badge.textContent = count;
+      badge.style.display = count ? 'inline-block' : 'none';
+    } catch (e) { /* ignore */ }
+
+  } catch (e) {
+    toast('Overview error: ' + e.message, 'error');
+    document.getElementById('driver-stats').innerHTML = `<div class="empty"><p>⚠️ ${e.message}</p></div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// DOCUMENTS / VERIFICATION
+// ═══════════════════════════════════════════════════════════
+function buildDocsGrid() {
+  const grid = document.getElementById('docs-grid');
+  if (!grid) return;
+  grid.innerHTML = DOC_DEFS.map(d => `
+    <div class="doc-card" id="doccard-${d.key}">
+      <div class="doc-label">${d.label}${d.required ? ' <span style="color:var(--red)">*</span>' : ''}</div>
+      <div class="doc-upload-area" id="docarea-${d.key}" onclick="triggerUpload('${d.key}')">
+        <span id="docicon-${d.key}" style="font-size:28px;color:var(--muted)">📷</span>
+      </div>
+      <div class="doc-hint" id="dochint-${d.key}">${d.hint}</div>
+    </div>
+  `).join('');
+}
+
+async function loadDocs() {
+  const banner = document.getElementById('verif-status-banner');
+  const formWrapper = document.getElementById('docs-form-wrapper');
+  try {
+    const data = await api('GET', '/api/verification/status');
+    const v = data.verification || data;
+    if (v && (v.is_verified || v.rejection_reason || v.cnic_number)) {
+      const vStatus = v.is_verified ? 'Approved' : v.rejection_reason ? 'Rejected' : 'Pending Review';
+      const type = v.is_verified ? 'success' : v.rejection_reason ? 'danger' : 'warning';
+      banner.innerHTML = `
+        <div class="info-box ${type}" style="margin-bottom:20px">
+          <strong>Verification Status: ${vStatus}</strong><br>
+          ${v.is_verified ? 'Your account is verified and active.' : ''}
+          ${v.rejection_reason ? `Reason: ${v.rejection_reason}` : ''}
+          ${(!v.is_verified && !v.rejection_reason) ? 'Your documents are under review. This usually takes 24–48 hours.' : ''}
+        </div>
+      `;
+      // Still show form for re-submission if rejected
+      if (v.is_verified) {
+        formWrapper.style.display = 'none';
+      } else {
+        formWrapper.style.display = 'block';
+        if (v.cnic_number) document.getElementById('inp-cnic').value = v.cnic_number;
+        if (v.car_model) document.getElementById('inp-car-model').value = v.car_model;
+        if (v.car_color) document.getElementById('inp-car-color').value = v.car_color;
+        if (v.car_registration) document.getElementById('inp-car-reg').value = v.car_registration;
+      }
+    } else {
+      banner.innerHTML = '';
+      formWrapper.style.display = 'block';
+    }
+  } catch (e) {
+    banner.innerHTML = '';
+    formWrapper.style.display = 'block';
+  }
+  validateDocsForm();
+}
+
+function triggerUpload(docKey) {
+  document.getElementById(`file-${docKey}`).click();
+}
+
+async function handleFileSelect(docKey, input) {
+  const file = input.files[0];
+  if (!file) return;
+
+  const card = document.getElementById(`doccard-${docKey}`);
+  const icon = document.getElementById(`docicon-${docKey}`);
+  const hint = document.getElementById(`dochint-${docKey}`);
+
+  card.className = 'doc-card uploading';
+  icon.textContent = '⏳';
+  hint.textContent = 'Uploading…';
+
+  try {
+    // Read as base64
+    const base64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+    const res = await api('POST', '/api/upload/image', { image: base64 });
+    const url = res.url || res.display_url;
+    if (!url) throw new Error('No URL returned');
+
+    docUrls[docKey] = url;
+    card.className = 'doc-card uploaded';
+    hint.textContent = '✓ Uploaded';
+
+    // Show preview
+    const area = document.getElementById(`docarea-${docKey}`);
+    area.innerHTML = `<img src="${url}" class="doc-preview" alt="${docKey}" onerror="this.parentNode.innerHTML='<span style=font-size:24px>✓</span>'">`;
+
+  } catch (e) {
+    card.className = 'doc-card error';
+    icon.textContent = '⚠️';
+    hint.textContent = 'Upload failed';
+    toast(`Upload failed for ${docKey}: ` + e.message, 'error');
+    docUrls[docKey] = null;
+  }
+  input.value = '';
+  validateDocsForm();
+}
+
+function validateDocsForm() {
+  const cnic = document.getElementById('inp-cnic')?.value.trim();
+  const carReg = document.getElementById('inp-car-reg')?.value.trim();
+  const btn = document.getElementById('submit-docs-btn');
+  if (!btn) return;
+  const requiredDocs = DOC_DEFS.filter(d => d.required).every(d => docUrls[d.key]);
+  btn.disabled = !(requiredDocs && cnic && carReg);
+}
+
+document.addEventListener('input', e => {
+  if (['inp-cnic','inp-car-reg'].includes(e.target.id)) validateDocsForm();
+});
+
+async function submitDocs() {
+  const cnicNumber     = document.getElementById('inp-cnic').value.trim();
+  const carModel       = document.getElementById('inp-car-model').value.trim();
+  const carColor       = document.getElementById('inp-car-color').value.trim();
+  const carRegistration = document.getElementById('inp-car-reg').value.trim();
+
+  if (!cnicNumber || !carRegistration) { toast('CNIC number and car registration are required', 'error'); return; }
+  if (!docUrls.cnic_image_front) { toast('CNIC front image is required', 'error'); return; }
+  if (!docUrls.driving_license)  { toast('Driving license image is required', 'error'); return; }
+
+  const btn = document.getElementById('submit-docs-btn');
+  btn.disabled = true; btn.textContent = 'Submitting…';
+  try {
+    await api('POST', '/api/verification/submit', {
+      cnicNumber,
+      cnicImageFront: docUrls.cnic_image_front,
+      cnicImageBack:  docUrls.cnic_image_back,
+      drivingLicense: docUrls.driving_license,
+      carModel:       carModel || undefined,
+      carColor:       carColor || undefined,
+      carRegistration,
+      carPhoto:       docUrls.car_photo   || undefined,
+      driverPhoto:    docUrls.driver_photo || undefined,
+    });
+    toast('Documents submitted for review!', 'success');
+    loadDocs();
+  } catch (e) {
+    toast('Submission failed: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Submit for Verification';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// AVAILABLE RIDES
+// ═══════════════════════════════════════════════════════════
+async function loadAvailable() {
+  setLoading('available-body');
+  try {
+    const data = await api('GET', '/api/rides/available');
+    const rides = data.rides || [];
+
+    const badge = document.getElementById('badge-available');
+    badge.textContent = rides.length;
+    badge.style.display = rides.length ? 'inline-block' : 'none';
+
+    if (!rides.length) {
+      document.getElementById('available-body').innerHTML =
+        '<div class="empty"><div class="empty-icon">🚗</div><p>No available rides right now.<br><small style="font-size:12px">New rides appear here when passengers request them.</small></p></div>';
+      return;
+    }
+
+    document.getElementById('available-body').innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Pickup</th>
+            <th>Dropoff</th>
+            <th>Est. Fare</th>
+            <th>Created</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rides.map(r => `
+            <tr>
+              <td style="font-size:12px">${formatCoords(r.pickup_lat, r.pickup_lng)}</td>
+              <td style="font-size:12px">${formatCoords(r.dropoff_lat, r.dropoff_lng)}</td>
+              <td style="font-weight:700;color:var(--green)">PKR ${r.estimated_fare || r.suggested_price || '—'}</td>
+              <td style="font-size:12px;color:var(--muted)">${fmt(r.created_at)}</td>
+              <td>
+                <button class="btn btn-primary btn-sm" onclick="openBidModal(${JSON.stringify(r).replace(/"/g,'&quot;')})">
+                  💰 Bid
+                </button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    document.getElementById('available-body').innerHTML =
+      `<div class="empty"><p>⚠️ ${e.message}</p></div>`;
+  }
+}
+
+function formatCoords(lat, lng) {
+  if (lat == null || lng == null) return '—';
+  return `${parseFloat(lat).toFixed(4)}, ${parseFloat(lng).toFixed(4)}`;
+}
+
+function openBidModal(ride) {
+  openModal(
+    '💰 Submit Bid',
+    `<div class="info-box" style="margin-bottom:16px">
+      <strong>Ride Details</strong><br>
+      Pickup: ${formatCoords(ride.pickup_lat, ride.pickup_lng)}<br>
+      Dropoff: ${formatCoords(ride.dropoff_lat, ride.dropoff_lng)}<br>
+      Estimated fare: <strong>PKR ${ride.estimated_fare || ride.suggested_price || 'N/A'}</strong>
+    </div>
+    <div class="form-group">
+      <label>Your Offered Price (PKR) <span style="color:var(--red)">*</span></label>
+      <input id="bid-price" type="number" min="50" max="5000" placeholder="${ride.estimated_fare || 300}" value="${ride.estimated_fare || ''}">
+    </div>
+    <div class="form-group">
+      <label>ETA (minutes) <span style="color:var(--red)">*</span></label>
+      <input id="bid-eta" type="number" min="1" max="60" placeholder="5" value="5">
+    </div>`,
+    `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+     <button class="btn btn-primary" onclick="doSubmitBid('${ride.id}')">Submit Bid</button>`
+  );
+}
+
+async function doSubmitBid(rideId) {
+  const price = parseFloat(document.getElementById('bid-price').value);
+  const eta   = parseInt(document.getElementById('bid-eta').value);
+  if (!price || price < 50 || price > 5000) { toast('Price must be between PKR 50 and 5000', 'error'); return; }
+  if (!eta || eta < 1 || eta > 60) { toast('ETA must be between 1 and 60 minutes', 'error'); return; }
+  try {
+    await api('POST', '/api/bids/submit', { ride_id: rideId, offered_price: price, eta_minutes: eta });
+    toast('Bid submitted!', 'success');
+    closeModal();
+    loadAvailable();
+    loadMyBids();
+  } catch (e) {
+    toast('Bid failed: ' + e.message, 'error');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// MY BIDS
+// ═══════════════════════════════════════════════════════════
+async function loadMyBids() {
+  setLoading('mybids-body');
+  try {
+    const data = await api('GET', '/api/bids/my-bids');
+    const bids = data.bids || [];
+    if (!bids.length) {
+      document.getElementById('mybids-body').innerHTML =
+        '<div class="empty"><div class="empty-icon">💰</div><p>No active bids. Browse available rides and submit a bid!</p></div>';
+      return;
+    }
+    document.getElementById('mybids-body').innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Ride ID</th><th>Price Offered</th><th>ETA</th><th>Status</th><th>Created</th></tr>
+        </thead>
+        <tbody>
+          ${bids.map(b => {
+            const badgeClass = b.status === 'accepted' ? 'badge-green' : b.status === 'active' ? 'badge-blue' : 'badge-gray';
+            return `
+              <tr>
+                <td style="font-family:monospace;font-size:11px;color:var(--muted)">${(b.ride_id||'').slice(0,8)}…</td>
+                <td style="font-weight:700;color:var(--green)">PKR ${b.offered_price}</td>
+                <td>${b.eta_minutes} min</td>
+                <td><span class="badge ${badgeClass}">${b.status}</span></td>
+                <td style="font-size:12px;color:var(--muted)">${fmt(b.created_at)}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    document.getElementById('mybids-body').innerHTML =
+      `<div class="empty"><p>⚠️ ${e.message}</p></div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// ACTIVE RIDES
+// ═══════════════════════════════════════════════════════════
+async function loadActive() {
+  setLoading('active-body');
+  try {
+    const data = await api('GET', '/api/rides/active');
+    const rides = data.rides || [];
+    if (!rides.length) {
+      document.getElementById('active-body').innerHTML =
+        '<div class="empty"><div class="empty-icon">🛣️</div><p>No active rides right now.</p></div>';
+      return;
+    }
+    document.getElementById('active-body').innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Ride ID</th><th>Status</th><th>Agreed Fare</th><th>Pickup</th><th>Created</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          ${rides.map(r => {
+            const badgeClass = r.status === 'in_progress' ? 'badge-green' : 'badge-yellow';
+            return `
+              <tr>
+                <td style="font-family:monospace;font-size:11px;color:var(--muted)">${(r.id||'').slice(0,8)}…</td>
+                <td><span class="badge ${badgeClass}">${r.status}</span></td>
+                <td style="font-weight:700">PKR ${r.agreed_price || r.estimated_fare || '—'}</td>
+                <td style="font-size:12px">${formatCoords(r.pickup_lat, r.pickup_lng)}</td>
+                <td style="font-size:12px;color:var(--muted)">${fmt(r.created_at)}</td>
+                <td>
+                  <button class="btn btn-primary btn-sm"
+                    onclick="openCompleteModal('${r.id}', ${r.agreed_price || r.estimated_fare || 0})">
+                    ✓ Complete
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    document.getElementById('active-body').innerHTML =
+      `<div class="empty"><p>⚠️ ${e.message}</p></div>`;
+  }
+}
+
+function openCompleteModal(rideId, fare) {
+  openModal(
+    '✓ Complete Ride',
+    `<div class="info-box success" style="margin-bottom:16px">
+      Confirm the final price and mark this ride as completed. Collect cash from the passenger.
+    </div>
+    <div class="form-group">
+      <label>Final Price (PKR) <span style="color:var(--red)">*</span></label>
+      <input id="final-price" type="number" min="50" max="10000" value="${fare || ''}">
+    </div>`,
+    `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+     <button class="btn btn-primary" onclick="doCompleteRide('${rideId}')">Complete Ride</button>`
+  );
+}
+
+async function doCompleteRide(rideId) {
+  const finalPrice = parseFloat(document.getElementById('final-price').value);
+  if (!finalPrice || finalPrice < 50) { toast('Enter a valid final price', 'error'); return; }
+  try {
+    await api('PUT', `/api/rides/${rideId}/complete`, { finalPrice });
+    toast('Ride completed!', 'success');
+    closeModal();
+    loadActive();
+  } catch (e) {
+    toast('Failed to complete ride: ' + e.message, 'error');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// HISTORY
+// ═══════════════════════════════════════════════════════════
+async function loadHistory() {
+  setLoading('history-body');
+  try {
+    const data = await api('GET', '/api/rides/history');
+    const rides = data.rides || [];
+    if (!rides.length) {
+      document.getElementById('history-body').innerHTML =
+        '<div class="empty"><div class="empty-icon">📜</div><p>No ride history yet.</p></div>';
+      return;
+    }
+    document.getElementById('history-body').innerHTML = `
+      <table>
+        <thead>
+          <tr><th>Ride ID</th><th>Status</th><th>Final Fare</th><th>Pickup</th><th>Date</th></tr>
+        </thead>
+        <tbody>
+          ${rides.map(r => {
+            const badgeClass = r.status === 'completed' ? 'badge-green' : 'badge-red';
+            return `
+              <tr>
+                <td style="font-family:monospace;font-size:11px;color:var(--muted)">${(r.id||'').slice(0,8)}…</td>
+                <td><span class="badge ${badgeClass}">${r.status}</span></td>
+                <td style="font-weight:600">PKR ${r.accepted_price || r.agreed_price || r.final_price || '—'}</td>
+                <td style="font-size:12px">${formatCoords(r.pickup_lat, r.pickup_lng)}</td>
+                <td style="font-size:12px;color:var(--muted)">${fmtDate(r.created_at)}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    document.getElementById('history-body').innerHTML =
+      `<div class="empty"><p>⚠️ ${e.message}</p></div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// EARNINGS / PAYMENT STATUS
+// ═══════════════════════════════════════════════════════════
+async function loadEarnings() {
+  setLoading('earnings-body');
+  try {
+    const data = await api('GET', '/api/payments/status');
+    const ps = data.payment_status || data.status || data || {};
+
+    const isTrial   = ps.payment_status === 'trial' || ps.in_trial;
+    const isActive  = ps.payment_status === 'active';
+    const isOverdue = ps.payment_status === 'overdue';
+
+    const statusBadge = isActive  ? '<span class="badge badge-green">Active</span>'
+      : isTrial  ? '<span class="badge badge-blue">Free Trial</span>'
+      : isOverdue ? '<span class="badge badge-red">Overdue</span>'
+      : '<span class="badge badge-gray">Unknown</span>';
+
+    document.getElementById('earnings-body').innerHTML = `
+      <div class="stats-grid" style="margin-bottom:20px">
+        <div class="stat-card">
+          <div class="stat-icon ${isActive ? 'icon-green' : isTrial ? 'icon-blue' : 'icon-red'}">💳</div>
+          <div class="stat-num">${ps.payment_status || ps.status || 'N/A'}</div>
+          <div class="stat-label">Payment Status</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon icon-yellow">⏱️</div>
+          <div class="stat-num">${ps.days_remaining ?? '—'}</div>
+          <div class="stat-label">Days Remaining</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon icon-green">💰</div>
+          <div class="stat-num">PKR 1,500</div>
+          <div class="stat-label">Monthly Fee</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon icon-blue">🎉</div>
+          <div class="stat-num">60 Days</div>
+          <div class="stat-label">Free Trial</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3>💳 Subscription Details</h3></div>
+        <div class="card-body" style="padding:24px">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px">
+            ${statusBadge}
+            ${isTrial ? '<span style="font-size:13px;color:var(--muted)">Your 60-day free trial is active</span>' : ''}
+            ${isOverdue ? '<span style="font-size:13px;color:var(--red)">Payment is overdue — contact admin</span>' : ''}
+          </div>
+          ${ps.trial_ends_at ? `
+          <div style="margin-bottom:12px;font-size:13px">
+            <strong>Trial ends:</strong> ${fmt(ps.trial_ends_at)}
+          </div>` : ''}
+          ${ps.next_payment_due ? `
+          <div style="margin-bottom:12px;font-size:13px">
+            <strong>Next payment due:</strong> ${fmtDate(ps.next_payment_due)}
+          </div>` : ''}
+          ${ps.last_payment_date ? `
+          <div style="margin-bottom:12px;font-size:13px">
+            <strong>Last payment:</strong> ${fmtDate(ps.last_payment_date)}
+          </div>` : ''}
+
+          <div class="info-box warning" style="margin-top:20px">
+            <strong>How to pay:</strong><br>
+            Payments are manually collected by admin. To pay your monthly PKR 1,500 subscription,
+            contact the Zamzo admin team with your phone number. Accepted methods: Cash, Bank Transfer,
+            EasyPaisa, JazzCash.
+          </div>
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    document.getElementById('earnings-body').innerHTML =
+      `<div class="empty"><p>⚠️ ${e.message}<br><small style="font-size:12px">Payment status not available.</small></p></div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// SOS
+// ═══════════════════════════════════════════════════════════
+function doSOS() {
+  openModal(
+    '🆘 Emergency SOS',
+    `<div class="info-box danger" style="margin-bottom:16px">
+      <strong>This will send an emergency alert to Zamzo admin with your GPS location.</strong><br>
+      Only use in genuine emergencies.
+    </div>
+    <div class="form-group">
+      <label>Emergency Message (optional)</label>
+      <textarea id="sos-message" rows="3" placeholder="Describe the emergency…" style="width:100%;padding:10px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;resize:vertical"></textarea>
+    </div>`,
+    `<button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+     <button class="btn btn-danger pulse" onclick="doConfirmSOS()">🆘 Send SOS</button>`
+  );
+}
+
+async function doConfirmSOS() {
+  const message = document.getElementById('sos-message')?.value.trim() || '';
+  const sendSOS = async (lat, lng) => {
+    try {
+      await api('POST', '/api/safety/sos', { lat, lng, message });
+      toast('SOS sent! Admin has been notified.', 'success');
+      closeModal();
+    } catch (e) {
+      toast('SOS failed: ' + e.message, 'error');
+    }
+  };
+
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      pos => sendSOS(pos.coords.latitude, pos.coords.longitude),
+      () => sendSOS(0, 0) // fallback with no location
+    );
+  } else {
+    await sendSOS(0, 0);
+  }
+}
+</script>
+</body>
+</html>

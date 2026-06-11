@@ -20,6 +20,23 @@ function isValidUUID(v) {
   return typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 }
 
+// GET /api/bids/my-bids — driver's active/accepted bids
+router.get("/my-bids", auth, async (req, res) => {
+  try {
+    const { data: bids, error } = await supabase
+      .from("bids")
+      .select("*")
+      .eq("driver_id", req.user.userId)
+      .in("status", ["active", "accepted"])
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error) return res.status(500).json({ success: false, error: "SERVER_ERROR", message: "Failed to fetch bids" });
+    res.json({ success: true, bids: bids || [] });
+  } catch (err) {
+    res.status(500).json({ success: false, error: "SERVER_ERROR", message: "Internal server error" });
+  }
+});
+
 // ── POST /api/bids/submit ─────────────────────────────────────────────────────
 router.post("/submit", auth, async (req, res) => {
   try {

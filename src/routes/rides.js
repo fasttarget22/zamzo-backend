@@ -193,6 +193,40 @@ router.get("/history", auth, async (req, res) => {
   res.json({ success: true, rides });
 });
 
+// GET /api/rides/available — open rides for drivers to bid on
+router.get("/available", auth, async (req, res) => {
+  try {
+    const { data: rides, error } = await supabase
+      .from("rides")
+      .select("*")
+      .eq("status", "requested")
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error) return res.status(500).json({ success: false, error: "SERVER_ERROR", message: "Failed to fetch rides" });
+    res.json({ success: true, rides: rides || [] });
+  } catch (err) {
+    res.status(500).json({ success: false, error: "SERVER_ERROR", message: "Internal server error" });
+  }
+});
+
+// GET /api/rides/mine — passenger's pending/active rides by passenger_uuid
+router.get("/mine", auth, async (req, res) => {
+  try {
+    const { data: rides, error } = await supabase
+      .from("rides")
+      .select("*")
+      .eq("passenger_uuid", req.user.userId)
+      .in("status", ["requested", "accepted", "in_progress"])
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (error) return res.status(500).json({ success: false, error: "SERVER_ERROR", message: "Failed to fetch rides" });
+    res.json({ success: true, rides: rides || [] });
+  } catch (err) {
+    res.status(500).json({ success: false, error: "SERVER_ERROR", message: "Internal server error" });
+  }
+});
+
 // GET /api/rides/:id/nearby-drivers
 router.get("/:id/nearby-drivers", auth, async (req, res) => {
   try {

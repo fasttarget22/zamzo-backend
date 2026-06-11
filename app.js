@@ -91,6 +91,16 @@ app.get("/admin", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "admin.html"));
 });
 
+app.get("/driver", (req, res) => {
+  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: https:; connect-src *;");
+  res.sendFile(path.join(__dirname, "public", "driver.html"));
+});
+
+app.get("/passenger", (req, res) => {
+  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: https:; connect-src *;");
+  res.sendFile(path.join(__dirname, "public", "passenger.html"));
+});
+
 // ─── Route registry ─────────────────────────────────────────────────────────
 const routes = [
   ["/api/auth",         "./src/routes/auth"],
