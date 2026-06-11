@@ -322,32 +322,20 @@ tr:hover td { background: #fafafa; }
         <small>Admin Dashboard</small>
       </div>
     </div>
-    <h2 class="login-title">Sign in to Admin Panel</h2>
-    <p class="login-sub">Enter your registered admin phone number to receive a one-time code.</p>
+    <h2 class="login-title">Admin Sign In</h2>
+    <p class="login-sub">Enter your admin credentials to access the dashboard.</p>
 
-    <div class="otp-note">
-      ⚠️ OTP is sent via <strong>Render console logs</strong> (SMS not configured yet).
-      After clicking Send OTP, check your <strong>Render → Logs</strong> for the 6-digit code.
+    <div class="form-group">
+      <label>Email Address</label>
+      <input id="inp-email" type="email" placeholder="admin@zamzo.com"
+             onkeydown="if(event.key==='Enter')document.getElementById('inp-password').focus()" />
     </div>
-
-    <!-- Step 1: phone -->
-    <div class="otp-step active" id="step-phone">
-      <div class="form-group">
-        <label>Phone Number</label>
-        <input id="inp-phone" type="tel" placeholder="03001234567 or +923001234567" />
-      </div>
-      <button class="btn btn-primary" style="width:100%" onclick="doSendOTP()">Send OTP →</button>
+    <div class="form-group">
+      <label>Password</label>
+      <input id="inp-password" type="password" placeholder="••••••••"
+             onkeydown="if(event.key==='Enter')doLogin()" />
     </div>
-
-    <!-- Step 2: verify -->
-    <div class="otp-step" id="step-otp">
-      <div class="form-group">
-        <label>6-Digit OTP Code</label>
-        <input id="inp-otp" type="text" maxlength="6" placeholder="123456" />
-      </div>
-      <button class="btn btn-primary" style="width:100%;margin-bottom:10px" onclick="doVerifyOTP()">Verify & Sign In</button>
-      <button class="btn btn-ghost" style="width:100%" onclick="resetLogin()">← Change phone number</button>
-    </div>
+    <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Sign In →</button>
   </div>
 </div>
 
@@ -610,59 +598,28 @@ function setLoading(elId) {
 // ═══════════════════════════════════════════════════════════
 // AUTH
 // ═══════════════════════════════════════════════════════════
-async function doSendOTP() {
-  const phone = document.getElementById('inp-phone').value.trim();
-  if (!phone) { toast('Enter your phone number', 'error'); return; }
-  const btn = document.querySelector('#step-phone .btn');
-  btn.disabled = true; btn.textContent = 'Sending…';
+async function doLogin() {
+  const email    = document.getElementById('inp-email').value.trim();
+  const password = document.getElementById('inp-password').value;
+  if (!email || !password) { toast('Enter email and password', 'error'); return; }
+  const btn = document.querySelector('#login-screen .btn-primary');
+  btn.disabled = true; btn.textContent = 'Signing in…';
   try {
-    const data = await fetch(`${API}/api/auth/send-otp`, {
+    const res  = await fetch(`${API}/api/admin/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone_number: phone })
-    }).then(r => r.json());
-    if (!data.success) throw new Error(data.message || 'Failed to send OTP');
-    otpId = data.otp_id;
-    document.getElementById('step-phone').classList.remove('active');
-    document.getElementById('step-otp').classList.add('active');
-    toast('OTP sent! Check your Render logs for the code.', 'info');
-  } catch (e) {
-    toast(e.message, 'error');
-  } finally {
-    btn.disabled = false; btn.textContent = 'Send OTP →';
-  }
-}
-
-async function doVerifyOTP() {
-  const otp_code = document.getElementById('inp-otp').value.trim();
-  if (!otp_code) { toast('Enter the OTP code', 'error'); return; }
-  const btn = document.querySelector('#step-otp .btn-primary');
-  btn.disabled = true; btn.textContent = 'Verifying…';
-  try {
-    const data = await fetch(`${API}/api/auth/verify-otp`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ otp_id: otpId, otp_code })
-    }).then(r => r.json());
-    if (!data.success || !data.token) throw new Error(data.message || 'Verification failed');
-    const payload = decodeJWT(data.token);
-    if (!payload || payload.userType !== 'admin') {
-      throw new Error('This account does not have admin access. Set user_type = admin in Supabase.');
-    }
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.token) throw new Error(data.message || 'Login failed');
     token = data.token;
     localStorage.setItem('zamzo_token', token);
-    startDashboard(payload);
+    startDashboard(decodeJWT(token));
   } catch (e) {
     toast(e.message, 'error');
   } finally {
-    btn.disabled = false; btn.textContent = 'Verify & Sign In';
+    btn.disabled = false; btn.textContent = 'Sign In →';
   }
-}
-
-function resetLogin() {
-  document.getElementById('step-otp').classList.remove('active');
-  document.getElementById('step-phone').classList.add('active');
-  document.getElementById('inp-otp').value = '';
 }
 
 function doLogout() {
@@ -670,8 +627,8 @@ function doLogout() {
   token = '';
   document.getElementById('app').classList.remove('open');
   document.getElementById('login-screen').style.display = 'flex';
-  resetLogin();
-  document.getElementById('inp-phone').value = '';
+  document.getElementById('inp-email').value = '';
+  document.getElementById('inp-password').value = '';
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -680,10 +637,9 @@ function doLogout() {
 function startDashboard(payload) {
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').classList.add('open');
-  document.getElementById('admin-phone-display').textContent = payload.phoneNumber || 'Admin';
-  document.getElementById('admin-avatar').textContent =
-    (payload.phoneNumber || 'A').slice(-2).toUpperCase();
-  // Set today as default payment date
+  const display = payload.email || payload.phoneNumber || 'Admin';
+  document.getElementById('admin-phone-display').textContent = display;
+  document.getElementById('admin-avatar').textContent = display.slice(0, 2).toUpperCase();
   document.getElementById('pay-date').value = new Date().toISOString().split('T')[0];
   loadSection('overview');
 }

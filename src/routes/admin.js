@@ -1,6 +1,48 @@
 const router = require("express").Router();
+const jwt = require("jsonwebtoken");
+const { createHash, timingSafeEqual } = require("crypto");
 const { auth, adminOnly } = require("../middleware/auth");
 const supabase = require("../config/supabase");
+
+// Constant-time string comparison (prevents timing attacks).
+// Hashes both sides to guarantee equal-length buffers for timingSafeEqual.
+function safeEq(a, b) {
+  const ha = createHash("sha256").update(String(a)).digest();
+  const hb = createHash("sha256").update(String(b)).digest();
+  return timingSafeEqual(ha, hb);
+}
+
+// Admin login — email + password checked against ADMIN_EMAIL / ADMIN_PASSWORD env vars.
+// Returns a 24-hour JWT with userType "admin". No OTP involved.
+router.post("/login", (req, res) => {
+  const { email, password } = req.body || {};
+
+  if (!email || typeof email !== "string" || !password || typeof password !== "string") {
+    return res.status(400).json({ success: false, error: "INVALID_INPUT", message: "email and password are required" });
+  }
+
+  const adminEmail = process.env.ADMIN_EMAIL || "";
+  const adminPass  = process.env.ADMIN_PASSWORD || "";
+
+  if (!adminEmail || !adminPass) {
+    return res.status(503).json({ success: false, error: "NOT_CONFIGURED", message: "Admin credentials not configured on server" });
+  }
+
+  const emailOk = safeEq(email.toLowerCase(), adminEmail.toLowerCase());
+  const passOk  = safeEq(password, adminPass);
+
+  if (!emailOk || !passOk) {
+    return res.status(401).json({ success: false, error: "INVALID_CREDENTIALS", message: "Invalid email or password" });
+  }
+
+  const token = jwt.sign(
+    { userId: "admin", userType: "admin", email: adminEmail },
+    process.env.JWT_SECRET || "zamzo2026",
+    { expiresIn: "24h" }
+  );
+
+  res.json({ success: true, token });
+});
 
 const MONTHLY_FEE_PKR = 1500;
 const TRIAL_DAYS = 60;
